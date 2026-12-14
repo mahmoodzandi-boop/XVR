@@ -1,0 +1,15 @@
+XVR-V1.2.1 - Build status
+
+Source archive received and inspected.
+Two source/configuration issues corrected:
+1) Removed stray backticks wrapping src/services/storage.ts (TypeScript syntax error).
+2) Corrected wrangler.toml main path to src/worker/index.ts.
+
+A verified dist/ static build was NOT generated in this environment because npm dependencies could not be installed (npm install timed out; node_modules remained incomplete).
+
+In StackBlitz, open the XVR-V1 folder terminal and run:
+  npm install
+  npm run build
+
+If build succeeds, Vite outputs the static website into dist/.
+Important: chat login and real-time messaging require the Cloudflare Worker + Durable Object backend; dist/ alone only serves the frontend.
