@@ -1,4 +1,31 @@
+interface User {
+  id: string;
+  name: string;
+  nickname?: string;
+  role: string;
+  playerId?: string;
+  captainRank?: number;
+  isOwner?: boolean;
+  pin: string;
+}
 
+interface SafeUser {
+  id: string;
+  name: string;
+  nickname?: string;
+  role: string;
+  playerId?: string;
+  captainRank?: number;
+  isOwner?: boolean;
+}
+
+interface Message {
+  id: string;
+  userId: string;
+  userName: string;
+  text: string;
+  createdAt: string;
+}
 const users: User[] = [
   {
     id: "coach01",
