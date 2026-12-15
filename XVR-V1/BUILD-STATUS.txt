@@ -13,3 +13,15 @@ In StackBlitz, open the XVR-V1 folder terminal and run:
 
 If build succeeds, Vite outputs the static website into dist/.
 Important: chat login and real-time messaging require the Cloudflare Worker + Durable Object backend; dist/ alone only serves the frontend.
+
+2026-12-15 — Messenger upgrade pass
+- Added poll creation (2–6 options), voting, and vote percentages.
+- Added shareable latest-training, match, and tactic cards in the team messenger.
+- Added per-message font selection for newly sent text.
+- Added animated VERJA NOIR message-border glow and subtle animated background.
+- Added message deletion UI with server-side ownership/coach authorization.
+- Added browser notification permission and foreground-tab notification support.
+- Added first rule-based Shiron assistant, triggered by mentioning «شیرون», using current club data and recent coach messages.
+- Build syntax transpilation checked for Messenger.tsx, worker/index.ts, and ModulePage.tsx.
+- Full npm build not completed in this environment because dependency installation could not finish; run `npm ci` then `npm run build` before deployment.
+- Challenge management and full coach command-center expansion are not included in this pass yet.
