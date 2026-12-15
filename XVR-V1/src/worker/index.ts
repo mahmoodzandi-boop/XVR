@@ -35,7 +35,7 @@ interface Env {
 }
 
 const users: User[] = [
-  { id: "coach01", name: "آقای نصرتی", nickname: "سرمربی", role: "coach", pin: "8264" },
+  { id: "coach01", name: "هاکان نصرتی ", nickname: "سرمربی", role: "coach", pin: "8264" },
   { id: "p01", name: "امیرعلی رضاییان", nickname: "بست پلیر", role: "captain", playerId: "p01", captainRank: 2, pin: "4827" },
   { id: "p02", name: "سامیار زندی", nickname: "تانک مرکز", role: "captain", playerId: "p02", captainRank: 1, pin: "6159" },
   { id: "p03", name: "حسام قربانی", nickname: "موشک‌زن", role: "captain", playerId: "p03", captainRank: 3, pin: "7304" },
@@ -182,6 +182,19 @@ export class ChatRoom {
 
     const user = socket.deserializeAttachment() as SafeUser | null;
     if (!user) return;
+
+    // Validate destructive actions on the server, not only in the UI.
+    const marker = "\u2063XVR1:";
+    if (input.text.startsWith(marker)) {
+      try {
+        const action = JSON.parse(input.text.slice(marker.length)) as {kind?: string; targetId?: string};
+        if (action.kind === "delete") {
+          const history = await this.history();
+          const target = history.find(item => item.id === action.targetId);
+          if (!target || (target.senderId !== user.id && user.role !== "coach" && user.role !== "admin")) return;
+        }
+      } catch { return; }
+    }
 
     const message: Message = {
       id: crypto.randomUUID(),
