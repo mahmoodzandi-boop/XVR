@@ -205,7 +205,7 @@ export class ChatRoom {
       const server = pair[1];
 
       this.state.acceptWebSocket(server);
-
+      (server as WebSocket & { xvrUser?: SafeUser }).xvrUser = user;
       server.send(JSON.stringify({
         type: "connected",
         user
