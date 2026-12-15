@@ -1,13 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react'
-import type {PointerEvent as ReactPointerEvent} from 'react'
-import type {Player,Tactic} from '../types'
-
-type Mark={id:string;kind:'pass'|'run'|'line';x1:number;y1:number;x2:number;y2:number}
-type BoardState={positions:{playerId:string;x:number;y:number}[];marks:Mark[]}
-type Props={players:Player[];tactics:Tactic[];onSave:(t:Tactic)=>void;onDelete:(id:string)=>void;onActivity:(s:string)=>void;readOnly?:boolean}
-const formations:Record<string,{x:number;y:number}[]>={
- '۲-۲':[{x:50,y:84},{x:27,y:62},{x:73,y:62},{x:50,y:30}],
- '۳-۱':[{x:50,y:84},{x:18,y:55},{x:50,y:62},{x:82,y:55},{x:50,y:27}],
+{x:50,y:84},{x:18,y:55},{x:50,y:62},{x:82,y:55},{x:50,y:27}],
  '۱-۲-۱':[{x:50,y:84},{x:50,y:64},{x:25,y:45},{x:75,y:45},{x:50,y:23}],
  '۴-۰':[{x:18,y:59},{x:39,y:48},{x:61,y:48},{x:82,y:59},{x:50,y:84}]
 }
@@ -51,20 +42,3 @@ export default function TacticsStudio({players,tactics,onSave,onDelete,onActivit
     <section className="tactic-control-card"><b className="tactic-section-label">ابزارهای طراحی</b><div className="tactic-tools">{tools.map(([id,label,symbol])=><button key={id} disabled={readOnly} className={tool===id?'active':''} onClick={()=>setTool(id)}><b>{symbol}</b><span>{label}</span></button>)}</div>
      {!readOnly&&<label className="field">بازیکن برای قرارگیری<select value={activePlayer} onChange={e=>setActivePlayer(e.target.value)}>{players.filter(p=>selectedIds.includes(p.id)).map(p=><option value={p.id} key={p.id}>#{p.jersey} · {p.name}</option>)}</select></label>}
      <div className="tactic-help">{tool==='player'?'انتخاب ابزار بازیکن، سپس لمس محل موردنظر روی زمین.':tool==='pass'?'از نقطه شروع تا مقصد بکش تا مسیر پاس ثبت شود.':tool==='run'?'مسیر حرکت بازیکن را با کشیدن روی زمین مشخص کن.':tool==='erase'?'روی بازیکن یا نزدیک خطوط بزن تا حذف شود.':'بازیکنان را مستقیم روی زمین بکش و جابه‌جا کن.'}</div>
-    </section>
-    {!readOnly&&<div className="tactic-save-row"><button className="btn primary full" onClick={save}>ذخیره سناریو</button>{current&&<button className="btn danger-outline" onClick={()=>{if(confirm('این سناریو حذف شود؟')){onDelete(current.id);fresh()}}}>حذف</button>}</div>}
-   </aside>
-   <section className="tactics-canvas-panel"><div className="canvas-toolbar"><div><b>زمین فوتسال</b><small>برای جابه‌جایی بازیکنان، آن‌ها را بکشید.</small></div><div className="canvas-actions"><button className="icon-btn" title="چرخش جهت حمله" onClick={()=>setOrientation(o=>o==='attack-up'?'attack-down':'attack-up')}>↕</button>{!readOnly&&<><button className="icon-btn" title="بازگشت آخرین مسیر" onClick={()=>setMarks(old=>old.slice(0,-1))}>↶</button><button className="icon-btn" title="پاک کردن مسیرها" onClick={()=>setMarks([])}>⌫</button><button className="icon-btn" title="پاک کردن چیدمان" onClick={()=>setPositions([])}>♟</button></>}</div></div>
-    <div className="pitch-wrap"><svg ref={svgRef} className={`futsal-pitch ${tool!=='select'?'tool-'+tool:''}`} viewBox="0 0 600 900" preserveAspectRatio="none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-     <defs><linearGradient id="turf" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#1d503b"/><stop offset="1" stopColor="#143d2e"/></linearGradient><pattern id="stripes" width="120" height="900" patternUnits="userSpaceOnUse"><rect width="60" height="900" fill="#ffffff" opacity=".025"/></pattern><marker id="passArrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#f2d27e" strokeWidth="1.3"/></marker><marker id="runArrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#7ed9b2" strokeWidth="1.3"/></marker></defs><g transform={orientation==='attack-down'?'rotate(180 300 450)':undefined}>
-     <rect width="600" height="900" fill="url(#turf)"/><rect width="600" height="900" fill="url(#stripes)"/><rect x="14" y="14" width="572" height="872" rx="3" fill="none" stroke="#e5e8ce" strokeWidth="3"/><line x1="14" y1="450" x2="586" y2="450" stroke="#e5e8ce" strokeWidth="3"/><circle cx="300" cy="450" r="82" fill="none" stroke="#e5e8ce" strokeWidth="3"/><circle cx="300" cy="450" r="5" fill="#e5e8ce"/><rect x="165" y="14" width="270" height="145" fill="none" stroke="#e5e8ce" strokeWidth="3"/><rect x="225" y="14" width="150" height="62" fill="none" stroke="#e5e8ce" strokeWidth="3"/><rect x="165" y="741" width="270" height="145" fill="none" stroke="#e5e8ce" strokeWidth="3"/><rect x="225" y="824" width="150" height="62" fill="none" stroke="#e5e8ce" strokeWidth="3"/><path d="M14 190 Q90 190 90 270 M586 190 Q510 190 510 270 M14 710 Q90 710 90 630 M586 710 Q510 710 510 630" fill="none" stroke="#e5e8ce" strokeWidth="3"/>
-     {marks.map(m=><g key={m.id} pointerEvents="none"><line x1={m.x1*6} y1={m.y1*9} x2={m.x2*6} y2={m.y2*9} stroke={m.kind==='pass'?'#f2d27e':m.kind==='run'?'#7ed9b2':'#ffffff'} strokeWidth={m.kind==='line'?2.5:4} strokeDasharray={m.kind==='run'?'10 9':m.kind==='line'?'5 7':'none'} markerEnd={m.kind==='line'?undefined:m.kind==='pass'?'url(#passArrow)':'url(#runArrow)'} strokeLinecap="round"/></g>)}
-     {drawing&&<line x1={drawing.x*6} y1={drawing.y*9} x2={drawing.x*6} y2={drawing.y*9} stroke="#fff" strokeWidth="3"/>}
-     {positions.map((pos,i)=>{const p=players.find(x=>x.id===pos.playerId);return <g key={pos.playerId} transform={`translate(${pos.x*6} ${pos.y*9})`} onPointerDown={e=>{if(tool==='select'){e.stopPropagation();setDragging(pos.playerId);(e.currentTarget.ownerSVGElement as SVGSVGElement).setPointerCapture(e.pointerId)}}} style={{cursor:tool==='select'?'grab':'pointer'}}><circle r="24" fill="#0c1712" opacity=".45" cy="3"/><circle r="21" fill="#e2bd69" stroke="#fff0c0" strokeWidth="3"/><circle r="16" fill="#c39b48" opacity=".45"/><text y="5" textAnchor="middle" fill="#17130b" fontWeight="800" fontSize="17">{p?.jersey??i+1}</text><text y="39" textAnchor="middle" fill="#fff" fontSize="12" fontWeight="600" stroke="#10291e" strokeWidth="3" paintOrder="stroke">{p?.name?.split(' ')[0]??'بازیکن'}</text></g>})}
-     </g><text x="300" y="32" textAnchor="middle" fill="#ffffff" opacity=".38" fontSize="13">{orientation==='attack-up'?'VERJA ATTACK ↑':'VERJA ATTACK ↓'}</text>
-    </svg></div>
-    <div className="pitch-legend"><span><i className="legend-pass"/> مسیر پاس</span><span><i className="legend-run"/> مسیر حرکت</span><span><i className="legend-player"/> بازیکن</span><span className="muted-text">{positions.length} بازیکن روی زمین</span></div>
-   </section>
-  </div>
- </div>
-}
