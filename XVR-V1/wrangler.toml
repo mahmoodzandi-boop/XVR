@@ -1,3 +1,4 @@
+
 name = "xvr-verja"
 main = "src/worker/index.ts"
 compatibility_date = "2026-12-14"
@@ -14,3 +15,6 @@ class_name = "ChatRoom"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["ChatRoom"]
+
+[ai]
+binding = "AI"
