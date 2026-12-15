@@ -1,7 +1,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
-import type { User } from '../types'
+import type { User, AppData } from '../types'
 import { getToken } from '../services/storage'
 
 type Message = {
@@ -12,12 +12,18 @@ type Message = {
   text: string
   createdAt: string
   replyTo?: string
+  font?: string
 }
 
 type Envelope =
-  | { kind: 'message'; text: string; replyTo?: string }
+  | { kind: 'message'; text: string; replyTo?: string; font?: string }
   | { kind: 'edit'; targetId: string; text: string }
   | { kind: 'reaction'; targetId: string; emoji: string }
+  | { kind: 'delete'; targetId: string }
+  | { kind: 'poll'; question: string; options: string[] }
+  | { kind: 'vote'; targetId: string; option: number }
+  | { kind: 'widget'; widgetType: 'training' | 'match' | 'tactic'; item: Record<string, unknown> }
+  | { kind: 'shiron'; query: string; answer: string }
 
 type ReactionMap = Record<string, Record<string, string[]>>
 
@@ -49,7 +55,7 @@ function formatDate(value: string) {
   })
 }
 
-export default function Messenger({ user }: { user: User }) {
+export default function Messenger({ user, data }: { user: User; data: AppData }) {
   const [items, setItems] = useState<Message[]>([])
   const [text, setText] = useState('')
   const [status, setStatus] = useState('در حال اتصال...')
@@ -61,6 +67,13 @@ export default function Messenger({ user }: { user: User }) {
   const [reactions, setReactions] = useState<ReactionMap>({})
   const [unread, setUnread] = useState(0)
   const [showEmoji, setShowEmoji] = useState(false)
+  const [showPoll, setShowPoll] = useState(false)
+  const [pollQuestion, setPollQuestion] = useState('')
+  const [pollOptions, setPollOptions] = useState(['', ''])
+  const [font, setFont] = useState('inherit')
+  const [glow, setGlow] = useState(true)
+  const [pollVotes, setPollVotes] = useState<Record<string, Record<string, number>>>({})
+  const [notifications, setNotifications] = useState(false)
 
   const ws = useRef<WebSocket | null>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -73,6 +86,8 @@ export default function Messenger({ user }: { user: User }) {
   function applyIncoming(message: Message, countUnread = false) {
     const data = unpack(message.text)
 
+    if (data?.kind === 'delete') { setItems(old => old.filter(item => item.id !== data.targetId)); return }
+    if (data?.kind === 'vote') { setPollVotes(old => ({ ...old, [data.targetId]: { ...(old[data.targetId] || {}), [message.senderId]: data.option } })); return }
     if (data?.kind === 'edit') {
       setItems(old =>
         old.map(item =>
@@ -103,8 +118,10 @@ export default function Messenger({ user }: { user: User }) {
     }
 
     const visible: Message = data?.kind === 'message'
-      ? { ...message, text: data.text, replyTo: data.replyTo }
-      : message
+      ? { ...message, text: data.text, replyTo: data.replyTo, font: data.font }
+      : data?.kind === 'shiron'
+        ? { ...message, senderId: 'shiron', senderName: 'شیرون', senderRole: 'bot', text: data.answer }
+        : message
 
     setItems(old =>
       old.some(item => item.id === visible.id)
@@ -113,6 +130,9 @@ export default function Messenger({ user }: { user: User }) {
     )
 
     if (countUnread && visible.senderId !== user.id) {
+      if (notifications && 'Notification' in window && Notification.permission === 'granted' && document.hidden) {
+        new Notification(`پیام جدید از ${visible.senderName}`, { body: visible.text.slice(0, 120), icon: '/icon.svg' })
+      }
       if (autoScroll.current) {
         requestAnimationFrame(() =>
           end.current?.scrollIntoView({ behavior: 'smooth' })
@@ -130,7 +150,9 @@ export default function Messenger({ user }: { user: User }) {
     messages.forEach(message => {
       const data = unpack(message.text)
 
-      if (data?.kind === 'edit') {
+        if (data?.kind === 'delete') { setItems(old => old.filter(item => item.id !== data.targetId)) }
+      else if (data?.kind === 'vote') { setPollVotes(old => ({ ...old, [data.targetId]: { ...(old[data.targetId] || {}), [message.senderId]: data.option } })) }
+      else if (data?.kind === 'edit') {
         setItems(old =>
           old.map(item =>
             item.id === data.targetId && item.senderId === message.senderId
@@ -155,8 +177,10 @@ export default function Messenger({ user }: { user: User }) {
         })
       } else {
         const visible: Message = data?.kind === 'message'
-          ? { ...message, text: data.text, replyTo: data.replyTo }
-          : message
+          ? { ...message, text: data.text, replyTo: data.replyTo, font: data.font }
+          : data?.kind === 'shiron'
+            ? { ...message, senderId: 'shiron', senderName: 'شیرون', senderRole: 'bot', text: data.answer }
+            : message
 
         setItems(old => [...old, visible])
       }
@@ -286,6 +310,21 @@ export default function Messenger({ user }: { user: User }) {
     return true
   }
 
+  function answerShiron(query: string): string {
+    const q = query.toLocaleLowerCase('fa-IR')
+    const coachMessages = items.filter(m => m.senderRole === 'coach' && !unpack(m.text)).slice(-1)
+    const today = new Date().toISOString().slice(0, 10)
+    const nextTraining = [...data.trainings].filter(t => t.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0]
+    const nextMatch = [...data.matches].filter(m => m.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0]
+    if (/آخرین پیام.*مربی|مربی.*چی گفت|پیام.*نصرتی/.test(q)) return coachMessages[0] ? `آخرین پیام ثبت‌شده از ${coachMessages[0].senderName}: «${coachMessages[0].text}»` : 'هنوز پیام قابل‌نمایشی از سرمربی در تاریخچه گفتگو پیدا نکردم.'
+    if (/تمرین|جلسه بعدی/.test(q)) return nextTraining ? `برنامه تمرین بعدی ورجا:\n${nextTraining.title}\nتاریخ: ${nextTraining.date} · ساعت: ${nextTraining.time}\nمکان: ${nextTraining.location}${nextTraining.notes ? `\nتوضیحات: ${nextTraining.notes}` : ''}` : 'در حال حاضر تمرین آینده‌ای در برنامه ثبت نشده است.'
+    if (/مسابقه|بازی بعدی/.test(q)) return nextMatch ? `مسابقه بعدی ورجا با ${nextMatch.opponent}\nتاریخ: ${nextMatch.date}\nمکان: ${nextMatch.venue || 'ثبت نشده'}\nرقابت: ${nextMatch.competition || 'ثبت نشده'}` : 'مسابقه آینده‌ای در برنامه ثبت نشده است.'
+    if (/تاکتیک|آرایش/.test(q)) return data.tactics.length ? 'تاکتیک‌های ثبت‌شده:\n' + data.tactics.map(t => `• ${t.name} (${t.formation || 'بدون آرایش'})${t.description ? ` — ${t.description}` : ''}`).join('\n') : 'هنوز تاکتیکی در سامانه ثبت نشده است.'
+    if (/بازیکن|ترکیب|اعضا/.test(q)) return `فهرست ورجا (${data.players.length} بازیکن):\n` + data.players.map((p, i) => `${i + 1}. ${p.name} · ${p.position} · شماره ${p.jersey}`).join('\n')
+    if (/سرمربی|مربی/.test(q)) return 'سرمربی تیم ورجا آقای نصرتی هستند.'
+    return `من شیرون، دستیار اطلاعاتی ورجا هستم. بر اساس داده‌های فعلی باشگاه، ${data.players.length} بازیکن، ${data.trainings.length} تمرین، ${data.matches.length} مسابقه و ${data.tactics.length} تاکتیک در سامانه ثبت شده است. برای پاسخ دقیق‌تر، درباره تمرین بعدی، مسابقه، تاکتیک‌ها، بازیکنان یا آخرین پیام مربی از من بپرس.`
+  }
+
   function send(e?: FormEvent) {
     e?.preventDefault()
 
@@ -295,8 +334,13 @@ export default function Messenger({ user }: { user: User }) {
     if (sendEnvelope({
       kind: 'message',
       text: value,
-      replyTo: reply?.id
+      replyTo: reply?.id,
+      font
     })) {
+      if (/شیرون/i.test(value)) {
+        const question = value.replace(/@?شیرون/gi, '').replace(/[،,:：]/g, ' ').trim() || 'درباره باشگاه ورجا چه می‌دانی؟'
+        sendEnvelope({ kind: 'shiron', query: question, answer: answerShiron(question) })
+      }
       setText('')
       setReply(null)
       setShowEmoji(false)
@@ -342,6 +386,22 @@ export default function Messenger({ user }: { user: User }) {
     })
   }
 
+  function deleteMessage(message: Message) {
+    if (!(message.senderId === user.id || user.role === 'coach' || user.role === 'admin')) return
+    if (confirm('این پیام برای همه حذف شود؟')) sendEnvelope({ kind: 'delete', targetId: message.id })
+  }
+  function createPoll() {
+    const options = pollOptions.map(x => x.trim()).filter(Boolean).slice(0, 6)
+    if (!pollQuestion.trim() || options.length < 2) return
+    if (sendEnvelope({ kind: 'poll', question: pollQuestion.trim(), options })) { setPollQuestion(''); setPollOptions(['', '']); setShowPoll(false) }
+  }
+  function shareWidget(type: 'training' | 'match' | 'tactic', item: Record<string, unknown>) { sendEnvelope({ kind: 'widget', widgetType: type, item }) }
+  async function enableNotifications() {
+    if (!('Notification' in window)) { setStatus('مرورگر از اعلان پشتیبانی نمی‌کند'); return }
+    const permission = await Notification.requestPermission(); setNotifications(permission === 'granted')
+    setStatus(permission === 'granted' ? 'اعلان پیام‌های جدید فعال شد' : 'اجازه اعلان داده نشد')
+  }
+
   async function copyMessage(message: Message) {
     try {
       await navigator.clipboard.writeText(message.text)
@@ -380,7 +440,7 @@ export default function Messenger({ user }: { user: User }) {
     items.find(item => item.id === id)
 
   return (
-    <div className="messenger-shell xvr-advanced">
+    <div className={`messenger-shell xvr-advanced ${glow ? "xvr-glow-on" : ""}`} style={{ fontFamily: font }}>
       <div className="messenger-top">
         <div className="messenger-avatar">V</div>
 
@@ -391,6 +451,8 @@ export default function Messenger({ user }: { user: User }) {
 
         <i className={connected ? 'online-dot' : 'offline-dot'} />
 
+        <button type="button" className="xvr-tool" onClick={enableNotifications} title="اعلان‌ها">🔔</button>
+        <button type="button" className="xvr-tool" onClick={() => setGlow(v => !v)} title="نور متحرک">✨</button>
         <button
           type="button"
           className="xvr-tool"
@@ -440,7 +502,15 @@ export default function Messenger({ user }: { user: User }) {
                 </div>
               )}
 
-              <p>{message.text}</p>
+              {(() => {
+                const payload = unpack(message.text)
+                if (payload?.kind === 'poll') {
+                  const votes = pollVotes[message.id] || {}; const total = Object.keys(votes).length
+                  return <div className="xvr-poll"><b>📊 {payload.question}</b>{payload.options.map((option, i) => { const count = Object.values(votes).filter(v => v === i).length; return <button type="button" key={i} className={votes[user.id] === i ? 'chosen' : ''} onClick={() => sendEnvelope({kind:'vote',targetId:message.id,option:i})}><span>{option}</span><small>{count} رأی · {total ? Math.round(count/total*100) : 0}%</small><i style={{width:`${total ? count/total*100 : 0}%`}}/></button>})}</div>
+                }
+                if (payload?.kind === 'widget') return <div className="xvr-shared-widget"><small>ویجت اشتراکی · {payload.widgetType === 'training' ? 'تمرین' : payload.widgetType === 'match' ? 'مسابقه' : 'تاکتیک'}</small><b>{String(payload.item.title || payload.item.opponent || payload.item.name || 'مورد اشتراکی')}</b><p>{String(payload.item.date || payload.item.formation || payload.item.description || '')}</p></div>
+                return <p style={{fontFamily: message.font || 'inherit'}}>{message.text}</p>
+              })()}
 
               <div className="xvr-message-footer">
                 <time>{formatDate(message.createdAt)}</time>
@@ -459,11 +529,8 @@ export default function Messenger({ user }: { user: User }) {
                   کپی
                 </button>
 
-                {own && (
-                  <button type="button" onClick={() => startEdit(message)}>
-                    ویرایش
-                  </button>
-                )}
+                {own && message.senderId !== 'shiron' && <button type="button" onClick={() => startEdit(message)}>ویرایش</button>}
+                {message.senderId !== 'shiron' && (own || user.role === 'coach' || user.role === 'admin') && <button type="button" onClick={() => deleteMessage(message)}>حذف</button>}
 
                 <div className="xvr-reaction-picker">
                   {EMOJIS.map(emoji => (
@@ -555,6 +622,8 @@ export default function Messenger({ user }: { user: User }) {
         </div>
       )}
 
+      {showPoll && <div className="xvr-poll-builder"><b>ساخت نظرسنجی</b><input value={pollQuestion} onChange={e=>setPollQuestion(e.target.value)} placeholder="سؤال نظرسنجی"/>{pollOptions.map((option,i)=><input key={i} value={option} onChange={e=>setPollOptions(old=>old.map((x,n)=>n===i?e.target.value:x))} placeholder={`گزینه ${i+1}`}/>)}<div><button type="button" onClick={()=>setPollOptions(old=>old.length<6?[...old,'']:old)}>افزودن گزینه</button><button type="button" onClick={createPoll}>ارسال نظرسنجی</button><button type="button" onClick={()=>setShowPoll(false)}>انصراف</button></div></div>}
+      <div className="xvr-compose-tools"><button type="button" onClick={()=>setShowPoll(v=>!v)}>📊 نظرسنجی</button><select aria-label="فونت" value={font} onChange={e=>setFont(e.target.value)}><option value="inherit">فونت پیش‌فرض</option><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option><option value="serif">Serif</option><option value="monospace">Monospace</option></select><span>ویجت:</span>{data.trainings.slice(0,1).map(x=><button key={x.id} type="button" onClick={()=>shareWidget('training',{title:x.title,date:x.date,time:x.time,location:x.location,notes:x.notes})}>آخرین تمرین</button>)}{data.matches.slice(0,1).map(x=><button key={x.id} type="button" onClick={()=>shareWidget('match',{opponent:x.opponent,date:x.date,venue:x.venue,competition:x.competition})}>مسابقه</button>)}{data.tactics.slice(0,1).map(x=><button key={x.id} type="button" onClick={()=>shareWidget('tactic',{name:x.name,formation:x.formation,description:x.description})}>تاکتیک</button>)}</div>
       <form
         className="message-compose xvr-compose"
         onSubmit={editing ? e => {
