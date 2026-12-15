@@ -328,3 +328,19 @@ html{scroll-behavior:smooth}
     gap: 4px;
   }
 }
+
+/* VERJA NOIR messenger upgrade */
+.xvr-advanced{position:relative;isolation:isolate;background:radial-gradient(ellipse at 10% 0%,rgba(201,164,82,.12),transparent 40%),linear-gradient(145deg,#080d0c,#111b17 60%,#090f0d);}
+.xvr-advanced:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;background-image:radial-gradient(rgba(225,190,112,.35) .7px,transparent .7px);background-size:22px 22px;animation:xvr-drift 28s linear infinite;z-index:-1}
+@keyframes xvr-drift{to{background-position:220px 180px}}
+.xvr-glow-on .message-bubble{position:relative;border-color:rgba(222,185,104,.3);box-shadow:0 0 0 1px rgba(222,185,104,.05),0 8px 26px rgba(0,0,0,.2);}
+.xvr-glow-on .message-bubble:after{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:conic-gradient(from var(--xvr-angle,0deg),transparent 0 62%,rgba(238,198,103,.9) 75%,rgba(106,174,144,.65) 84%,transparent 94%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;animation:xvr-rotate 5s linear infinite}
+@keyframes xvr-rotate{to{--xvr-angle:360deg}}
+.xvr-compose-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px 12px;border-top:1px solid rgba(222,185,104,.12);background:rgba(7,12,10,.5)}
+.xvr-compose-tools button,.xvr-compose-tools select,.xvr-poll-builder button{border:1px solid rgba(222,185,104,.22);background:#17221c;color:#e8d39a;border-radius:9px;padding:7px 10px;font:inherit;font-size:11px;cursor:pointer}
+.xvr-compose-tools span{font-size:11px;color:#aab3a9}.xvr-compose-tools select{max-width:135px}
+.xvr-poll-builder{display:grid;gap:8px;padding:12px;background:#101a15;border-top:1px solid rgba(222,185,104,.2)}
+.xvr-poll-builder input{background:#0b120e;border:1px solid rgba(222,185,104,.2);color:#fff;border-radius:8px;padding:10px;font:inherit}.xvr-poll-builder>div{display:flex;gap:8px;flex-wrap:wrap}
+.xvr-poll{display:grid;gap:8px;min-width:min(100%,290px);padding:4px 0}.xvr-poll>b{color:#f0d58c}.xvr-poll button{position:relative;overflow:hidden;display:flex;justify-content:space-between;gap:10px;text-align:right;padding:9px;border:1px solid rgba(222,185,104,.2);border-radius:9px;background:#111b16;color:#eee;cursor:pointer}.xvr-poll button i{position:absolute;bottom:0;right:0;height:2px;background:#d6b66e}.xvr-poll button.chosen{border-color:#d6b66e;background:rgba(214,182,110,.12)}.xvr-poll small{color:#b9ad8b;white-space:nowrap}.xvr-shared-widget{padding:12px;border:1px solid rgba(222,185,104,.3);border-radius:12px;background:linear-gradient(130deg,rgba(190,153,76,.15),rgba(17,34,25,.75));display:grid;gap:5px}.xvr-shared-widget small{color:#d8b968}.xvr-shared-widget p{margin:0;color:#bdc6bd}
+
+@property --xvr-angle{syntax:"<angle>";initial-value:0deg;inherits:false}
