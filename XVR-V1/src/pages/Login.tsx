@@ -1,6 +1,6 @@
 
-import { useState } from 'react'
-import type { FormEvent } from 'react'
+import { useRef, useState } from 'react'
+import type { FormEvent, CSSProperties } from 'react'
 import type { User } from '../types'
 import Icon from '../components/Icons'
 
@@ -10,101 +10,293 @@ type LoginResponse = {
   token?: string
 }
 
+const REQUEST_TIMEOUT = 12000
+
+function normalizeDigits(value: string) {
+  return value
+    .replace(/[۰-۹]/g, digit =>
+      String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
+    )
+    .replace(/[٠-٩]/g, digit =>
+      String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))
+    )
+}
+
 export default function Login({
   onLogin
 }: {
-  onLogin: (u: User, token: string) => void
+  onLogin: (user: User, token: string) => void
 }) {
   const [name, setName] = useState('')
   const [pin, setPin] = useState('')
-  const [error, setError] = useState('')
+  const [showPin, setShowPin] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setError('')
+  // جلوگیری از ارسال دوباره قبل از رندر بعدی React
+  const submitting = useRef(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (submitting.current) return
+
+    const cleanName = name.trim()
+    const cleanPin = normalizeDigits(pin).trim()
+
+    if (cleanName.length < 2) {
+      setError('لطفاً نام و نام خانوادگی خود را کامل وارد کنید.')
+      return
+    }
+
+    if (cleanName.length > 80) {
+      setError('نام واردشده بیش از حد طولانی است.')
+      return
+    }
+
+    if (!/^\d{4}$/.test(cleanPin)) {
+      setError('رمز ورود باید دقیقاً چهار رقم باشد.')
+      return
+    }
+
+    submitting.current = true
     setBusy(true)
+    setError('')
+
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(
+      () => controller.abort(),
+      REQUEST_TIMEOUT
+    )
 
     try {
-      const r = await fetch('/api/login', {
+      const response = await fetch('/api/login', {
         method: 'POST',
         headers: {
-          'content-type': 'application/json'
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
         },
-        body: JSON.stringify({ name, pin })
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: controller.signal,
+        body: JSON.stringify({
+          name: cleanName,
+          pin: cleanPin
+        })
       })
 
-      const d = await r.json() as LoginResponse
+      const responseText = await response.text()
 
-      if (!r.ok) {
-        throw new Error(d.error || 'ورود ناموفق بود.')
+      let data: LoginResponse
+
+      try {
+        data = JSON.parse(responseText) as LoginResponse
+      } catch {
+        throw new Error(
+          'پاسخ سرور قابل تشخیص نیست. لطفاً دوباره تلاش کنید.'
+        )
       }
 
-      if (!d.user || typeof d.token !== 'string') {
-        throw new Error('پاسخ سرور معتبر نیست.')
+      if (!response.ok) {
+        throw new Error(
+          data.error || 'نام یا رمز ورود صحیح نیست.'
+        )
       }
 
-      onLogin(d.user, d.token)
+      if (
+        !data.user ||
+        typeof data.token !== 'string' ||
+        data.token.length === 0
+      ) {
+        throw new Error('اطلاعات دریافتی از سرور معتبر نیست.')
+      }
+
+      onLogin(data.user, data.token)
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'ارتباط با سرور برقرار نشد.'
-      )
+      if (err instanceof Error && err.name === 'AbortError') {
+        setError('پاسخ سرور بیش از حد طول کشید. دوباره تلاش کنید.')
+      } else if (err instanceof TypeError) {
+        setError('ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.')
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'خطای غیرمنتظره‌ای رخ داد.'
+        )
+      }
     } finally {
+      window.clearTimeout(timeoutId)
+      submitting.current = false
       setBusy(false)
     }
   }
 
   return (
-    <main className="login-screen">
-      <div className="login-glow" />
+    <main className="login-screen xvr-login-v3">
+      {/* پس‌زمینه زنده */}
+      <div className="xvr-scene" aria-hidden="true">
+        <div className="xvr-scene-glow glow-a" />
+        <div className="xvr-scene-glow glow-b" />
+        <div className="xvr-scene-glow glow-c" />
 
-      <form className="login-card" onSubmit={submit}>
-        <div className="brand-mark">XVR</div>
-        <div className="eyebrow">VERJA FUTSAL CLUB</div>
+        <div className="xvr-scene-grid" />
+        <div className="xvr-scene-beam" />
 
-        <h1>به خانه ورجا خوش آمدید</h1>
-        <p>ورود اختصاصی بازیکنان و کادر فنی</p>
+        <div className="xvr-scene-ring ring-a" />
+        <div className="xvr-scene-ring ring-b" />
+        <div className="xvr-scene-ring ring-c" />
 
-        <label className="field">
-          <span>نام و نام خانوادگی</span>
-          <input
-            value={name}
-            onChange={e => setName(e.target.value)}
-            autoComplete="username"
-            required
-            placeholder="نام کامل خود را وارد کنید"
-          />
-        </label>
+        <div className="xvr-scene-particles">
+          {Array.from({ length: 28 }, (_, index) => {
+            const style = {
+              left: `${(index * 37 + 11) % 100}%`,
+              top: `${(index * 53 + 7) % 100}%`,
+              animationDelay: `${(index % 9) * -1.4}s`,
+              animationDuration: `${9 + (index % 6) * 2}s`
+            } as CSSProperties
 
-        <label className="field">
-          <span>رمز ورود چهاررقمی</span>
-          <input
-            value={pin}
-            onChange={e =>
-              setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-            }
-            inputMode="numeric"
-            autoComplete="current-password"
-            required
-            minLength={4}
-            maxLength={4}
-            placeholder="••••"
-          />
-        </label>
+            return (
+              <span
+                key={index}
+                className="xvr-scene-particle"
+                style={style}
+              />
+            )
+          })}
+        </div>
+      </div>
 
-        {error && <p className="login-error">{error}</p>}
+      {/* محتوای ورود */}
+      <div className="xvr-login-stage">
+        <form
+          className="login-card xvr-login-v3-card"
+          onSubmit={submit}
+          noValidate
+        >
+          <div className="xvr-login-topline">
+            <span />
+            <span>VERJA FUTSAL CLUB</span>
+            <span />
+          </div>
 
-        <button className="btn primary full" disabled={busy}>
-          <Icon name="shield" />
-          {busy ? 'در حال بررسی...' : 'ورود امن به XVR'}
-        </button>
+          <div className="xvr-login-logo">
+            <div className="xvr-login-logo-inner">XVR</div>
+            <span className="xvr-logo-orbit" />
+          </div>
 
-        <small className="login-note">
-          ورود از طریق سرور XVR · نسخه ۱.۲
-        </small>
-      </form>
+          <div className="xvr-login-edition">
+            <span className="xvr-live-dot" />
+            OFFICIAL CLUB PORTAL
+          </div>
+
+          <h1>به خانه ورجا خوش آمدید</h1>
+          <p className="xvr-login-subtitle">
+            اینجا نقطه شروع مسیر قهرمانی توست.
+          </p>
+
+          <div className="xvr-login-divider">
+            <span />
+            <b>ورود اعضای باشگاه</b>
+            <span />
+          </div>
+
+          <label className="field xvr-login-field">
+            <span>نام و نام خانوادگی</span>
+            <div className="xvr-login-input">
+              <span className="xvr-input-symbol">♙</span>
+              <input
+                type="text"
+                name="name"
+                value={name}
+                onChange={event => {
+                  setName(event.target.value)
+                  if (error) setError('')
+                }}
+                autoComplete="username"
+                autoCapitalize="words"
+                spellCheck={false}
+                maxLength={80}
+                placeholder="نام کامل خود را وارد کنید"
+                disabled={busy}
+                required
+              />
+            </div>
+          </label>
+
+          <label className="field xvr-login-field">
+            <span>رمز ورود چهاررقمی</span>
+            <div className="xvr-login-input">
+              <span className="xvr-input-symbol">✧</span>
+              <input
+                type={showPin ? 'text' : 'password'}
+                name="pin"
+                value={pin}
+                onChange={event => {
+                  const digits = normalizeDigits(event.target.value)
+                    .replace(/\D/g, '')
+                    .slice(0, 4)
+
+                  setPin(digits)
+                  if (error) setError('')
+                }}
+                inputMode="numeric"
+                autoComplete="current-password"
+                maxLength={4}
+                placeholder="••••"
+                dir="ltr"
+                disabled={busy}
+                required
+              />
+
+              <button
+                type="button"
+                className="xvr-pin-toggle"
+                onClick={() => setShowPin(value => !value)}
+                disabled={busy}
+                aria-label={showPin ? 'مخفی کردن رمز' : 'نمایش رمز'}
+              >
+                {showPin ? 'مخفی' : 'نمایش'}
+              </button>
+            </div>
+          </label>
+
+          {error && (
+            <div className="xvr-login-error" role="alert" aria-live="polite">
+              <span className="xvr-error-symbol">!</span>
+              <span>{error}</span>
+            </div>
+          )}
+
+          <button
+            className="btn primary full xvr-login-submit"
+            type="submit"
+            disabled={busy}
+          >
+            {busy ? (
+              <>
+                <span className="xvr-login-loader" />
+                در حال بررسی اطلاعات
+              </>
+            ) : (
+              <>
+                <Icon name="shield" size={19} />
+                ورود امن به XVR
+                <span className="xvr-login-arrow">←</span>
+              </>
+            )}
+          </button>
+
+          <div className="xvr-login-security">
+            <span>◆</span>
+            ورود اختصاصی اعضای VERJA FUTSAL CLUB
+          </div>
+
+          <footer className="xvr-login-footer">
+            <span>XVR COMMAND CENTER</span>
+            <span>VERJA · ۱۴۰۵</span>
+          </footer>
+        </form>
+      </div>
     </main>
   )
 }
