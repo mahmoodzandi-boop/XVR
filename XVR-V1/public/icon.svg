@@ -1,286 +1,351 @@
 
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-<defs>
-  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-    <stop stop-color="#29232d"/>
-    <stop offset=".45" stop-color="#08090e"/>
-    <stop offset="1" stop-color="#160c20"/>
-  </linearGradient>
-  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-    <stop stop-color="#fff5c9"/>
-    <stop offset=".17" stop-color="#e9c66f"/>
-    <stop offset=".38" stop-color="#98601e"/>
-    <stop offset=".55" stop-color="#ffe9a1"/>
-    <stop offset=".76" stop-color="#bd812e"/>
-    <stop offset="1" stop-color="#59350e"/>
-  </linearGradient>
-  <linearGradient id="brightGold" x1="0" y1="0" x2="0.8" y2="1">
-    <stop stop-color="#fffce1"/>
-    <stop offset=".35" stop-color="#edc76e"/>
-    <stop offset=".7" stop-color="#b77b26"/>
-    <stop offset="1" stop-color="#fff0a9"/>
-  </linearGradient>
-  <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
-    <stop stop-color="#ffffff"/>
-    <stop offset=".25" stop-color="#aeb4c3"/>
-    <stop offset=".5" stop-color="#f6f2e9"/>
-    <stop offset=".75" stop-color="#6e7180"/>
-    <stop offset="1" stop-color="#e7e5df"/>
-  </linearGradient>
-  <linearGradient id="purple" x1="0" y1="0" x2="1" y2="1">
-    <stop stop-color="#f0b5ff"/>
-    <stop offset=".4" stop-color="#a33bff"/>
-    <stop offset="1" stop-color="#42118c"/>
-  </linearGradient>
-  <radialGradient id="face">
-    <stop stop-color="#d99a37"/>
-    <stop offset=".65" stop-color="#8d5119"/>
-    <stop offset="1" stop-color="#24151a"/>
-  </radialGradient>
-  <radialGradient id="black">
-    <stop stop-color="#24212a"/>
-    <stop offset="1" stop-color="#08090d"/>
-  </radialGradient>
-  <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%">
-    <feGaussianBlur stdDeviation="13"/>
-  </filter>
-  <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
-    <feGaussianBlur stdDeviation="9" result="blur"/>
-    <feMerge>
-      <feMergeNode in="blur"/>
-      <feMergeNode in="SourceGraphic"/>
-    </feMerge>
-  </filter>
-  <pattern id="texture" width="18" height="18" patternUnits="userSpaceOnUse">
-    <path d="M0 18L18 0 M-5 5L5 -5 M13 23L23 13"
-          stroke="#d6aa52" stroke-opacity=".12" stroke-width="2"/>
-  </pattern>
-</defs>
+  <title>XVR Verja Futsal Club - Royal Edition</title>
+  <defs>
+    <!-- BACKGROUND -->
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#29232d"/>
+      <stop offset=".48" stop-color="#08090d"/>
+      <stop offset="1" stop-color="#17101b"/>
+    </linearGradient>
 
-<!-- BACKGROUND -->
-<rect width="1024" height="1024" rx="190" fill="url(#bg)"/>
-<rect x="17" y="17" width="990" height="990" rx="175"
-      fill="none" stroke="url(#gold)" stroke-width="10"/>
-<rect x="33" y="33" width="958" height="958" rx="160"
-      fill="none" stroke="#76501f" stroke-width="3"/>
+    <radialGradient id="aura">
+      <stop stop-color="#c18a32" stop-opacity=".3"/>
+      <stop offset=".7" stop-color="#8a5a20" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#08090d" stop-opacity="0"/>
+    </radialGradient>
 
-<!-- ORNAMENTAL RINGS -->
-<circle cx="512" cy="480" r="418" fill="none"
-        stroke="#c69b49" stroke-opacity=".13" stroke-width="3"/>
-<circle cx="512" cy="480" r="402" fill="none"
-        stroke="#f2d28a" stroke-opacity=".25"
-        stroke-width="2" stroke-dasharray="4 14"/>
+    <!-- METAL -->
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fff9dc"/>
+      <stop offset=".13" stop-color="#eac66e"/>
+      <stop offset=".28" stop-color="#98601e"/>
+      <stop offset=".46" stop-color="#ffe9a1"/>
+      <stop offset=".64" stop-color="#b77b26"/>
+      <stop offset=".82" stop-color="#f8d987"/>
+      <stop offset="1" stop-color="#56300d"/>
+    </linearGradient>
 
-<!-- SHIELD SHADOW -->
-<path d="M512 90L834 205L810 605
-Q777 816 512 947Q247 816 214 605L190 205Z"
-      fill="#000" opacity=".8" filter="url(#shadow)"/>
+    <linearGradient id="goldBright" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#fffde8"/>
+      <stop offset=".28" stop-color="#f6d987"/>
+      <stop offset=".55" stop-color="#bd812e"/>
+      <stop offset=".8" stop-color="#ffe7a0"/>
+      <stop offset="1" stop-color="#8c5518"/>
+    </linearGradient>
 
-<!-- MAIN SHIELD -->
-<path d="M512 83L845 198L817 609
-Q782 835 512 955Q242 835 207 609L179 198Z"
-      fill="url(#gold)" stroke="#fff0b0" stroke-width="5"/>
+    <linearGradient id="darkMetal" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#35303a"/>
+      <stop offset=".35" stop-color="#111116"/>
+      <stop offset=".7" stop-color="#24202a"/>
+      <stop offset="1" stop-color="#050609"/>
+    </linearGradient>
 
-<path d="M512 101L825 211L798 600
-Q765 811 512 930Q259 811 226 600L199 211Z"
-      fill="#0b0b10" stroke="#533516" stroke-width="9"/>
+    <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".3" stop-color="#aeb4c3"/>
+      <stop offset=".55" stop-color="#f6f2e9"/>
+      <stop offset=".8" stop-color="#696d7c"/>
+      <stop offset="1" stop-color="#e7e5df"/>
+    </linearGradient>
 
-<path d="M512 120L805 224L780 590
-Q748 790 512 902Q276 790 244 590L219 224Z"
-      fill="url(#black)" stroke="url(#gold)" stroke-width="5"/>
+    <linearGradient id="purple" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#f5d2ff"/>
+      <stop offset=".35" stop-color="#b04cff"/>
+      <stop offset=".7" stop-color="#7420c8"/>
+      <stop offset="1" stop-color="#280a58"/>
+    </linearGradient>
 
-<path d="M512 120L805 224L780 590
-Q748 790 512 902Q276 790 244 590L219 224Z"
-      fill="url(#texture)"/>
+    <radialGradient id="face" cx=".43" cy=".28" r=".8">
+      <stop stop-color="#f5c46b"/>
+      <stop offset=".3" stop-color="#d99a37"/>
+      <stop offset=".65" stop-color="#8d5119"/>
+      <stop offset="1" stop-color="#24151a"/>
+    </radialGradient>
 
-<!-- SHIELD SIDE ENGRAVINGS -->
-<g fill="none" stroke="url(#gold)" stroke-width="4" opacity=".8">
-  <path d="M232 274L269 291L251 342L285 365"/>
-  <path d="M792 274L755 291L773 342L739 365"/>
-  <path d="M250 442L286 458L270 496"/>
-  <path d="M774 442L738 458L754 496"/>
-  <path d="M264 600L305 613L293 650"/>
-  <path d="M760 600L719 613L731 650"/>
-</g>
+    <radialGradient id="muzzle">
+      <stop stop-color="#f3cb7c"/>
+      <stop offset=".7" stop-color="#b8792b"/>
+      <stop offset="1" stop-color="#593014"/>
+    </radialGradient>
 
-<!-- CROWN -->
-<g stroke="url(#brightGold)" stroke-linejoin="round">
-  <path d="M333 233L297 137L397 187L512 83
-           L627 187L727 137L691 233Z"
-        fill="url(#gold)" stroke-width="11"/>
-  <path d="M350 215L512 273L674 215L665 255
-           L512 294L359 255Z"
-        fill="#633e16" stroke-width="5"/>
-  <path d="M354 223L512 268L670 223"
-        fill="none" stroke="#fff0ae" stroke-width="6"/>
-  <path d="M397 187L420 235L512 256L604 235L627 187"
-        fill="none" stroke="#6b4218" stroke-width="7"/>
-</g>
+    <!-- LIGHT & SHADOW -->
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="17"/>
+    </filter>
 
-<!-- CROWN GEMS -->
-<g>
-  <path d="M512 103L537 142L512 169L487 142Z"
-        fill="url(#purple)" stroke="#f4d5ff" stroke-width="5"/>
-  <path d="M397 180L418 199L397 222L376 199Z"
-        fill="#9b35db" stroke="#ffe2a1" stroke-width="4"/>
-  <path d="M627 180L648 199L627 222L606 199Z"
-        fill="#9b35db" stroke="#ffe2a1" stroke-width="4"/>
-  <g fill="#fff1bc">
-    <circle cx="297" cy="137" r="9"/>
-    <circle cx="727" cy="137" r="9"/>
-    <circle cx="512" cy="83" r="12"/>
+    <filter id="softGlow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="goldGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <pattern id="metalTexture" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 12L12 0" stroke="#fff0b0" stroke-opacity=".09" stroke-width="2"/>
+    </pattern>
+
+    <clipPath id="shieldClip">
+      <path d="M512 112L805 220L778 590Q748 790 512 912Q276 790 246 590L219 220Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- BACKGROUND -->
+  <rect width="1024" height="1024" rx="190" fill="url(#bg)"/>
+  <circle cx="512" cy="480" r="470" fill="url(#aura)"/>
+
+  <rect x="17" y="17" width="990" height="990" rx="175"
+        fill="none" stroke="url(#gold)" stroke-width="11"/>
+  <rect x="32" y="32" width="960" height="960" rx="160"
+        fill="none" stroke="#77501e" stroke-width="3"/>
+
+  <!-- OUTER ORNAMENT -->
+  <circle cx="512" cy="480" r="445" fill="none"
+          stroke="#d6aa52" stroke-opacity=".17" stroke-width="3"/>
+  <circle cx="512" cy="480" r="427" fill="none"
+          stroke="#f2d28a" stroke-opacity=".3"
+          stroke-width="2" stroke-dasharray="3 15"/>
+
+  <g stroke="url(#gold)" fill="none" opacity=".65">
+    <path d="M512 53V91M493 72H531" stroke-width="4"/>
+    <path d="M512 932V971M493 951H531" stroke-width="4"/>
+    <path d="M75 480H105M90 465V495M919 480H949M934 465V495"
+          stroke-width="3"/>
   </g>
-</g>
 
-<!-- LION MANE BASE -->
-<path d="M512 262
-C405 224 301 294 298 414
-C246 458 262 596 341 660
-C355 742 438 783 512 820
-C586 783 669 742 683 660
-C762 596 778 458 726 414
-C723 294 619 224 512 262Z"
-fill="url(#gold)" stroke="#f8d98c" stroke-width="8"/>
+  <!-- SHIELD SHADOW -->
+  <path d="M512 92L849 208L819 617Q779 849 512 964Q245 849 205 617L175 208Z"
+        fill="#000" opacity=".9" filter="url(#shadow)"/>
 
-<!-- MANE LAYERS -->
-<g stroke="#613b16" stroke-width="10" stroke-linejoin="round">
-  <path d="M400 300Q325 281 304 371L362 399L324 458L388 442L423 374Z"
-        fill="#b77a29"/>
-  <path d="M354 384Q291 413 316 516L376 506L354 570L414 535L409 449Z"
-        fill="#e1ae4d"/>
-  <path d="M365 514Q325 574 385 654L430 613L453 685L477 616L428 548Z"
-        fill="#a96c22"/>
-  <path d="M624 300Q699 281 720 371L662 399L700 458L636 442L601 374Z"
-        fill="#b77a29"/>
-  <path d="M670 384Q733 413 708 516L648 506L670 570L610 535L615 449Z"
-        fill="#e1ae4d"/>
-  <path d="M659 514Q699 574 639 654L594 613L571 685L547 616L596 548Z"
-        fill="#a96c22"/>
-</g>
+  <!-- OUTER SHIELD -->
+  <path d="M512 78L856 196L824 615Q782 855 512 969Q242 855 200 615L168 196Z"
+        fill="url(#gold)" stroke="#fff0b0" stroke-width="5"/>
 
-<!-- MANE HAIR DETAILS -->
-<g fill="none" stroke="#fff0b2" stroke-width="6"
-   stroke-linecap="round" opacity=".8">
-  <path d="M330 351Q349 310 391 304"/>
-  <path d="M319 458Q340 427 378 416"/>
-  <path d="M351 557Q369 529 401 516"/>
-  <path d="M694 351Q675 310 633 304"/>
-  <path d="M705 458Q684 427 646 416"/>
-  <path d="M673 557Q655 529 623 516"/>
-  <path d="M391 676Q422 710 461 721"/>
-  <path d="M633 676Q602 710 563 721"/>
-</g>
+  <path d="M512 100L835 211L806 605Q768 826 512 945Q256 826 218 605L189 211Z"
+        fill="#09090e" stroke="#4c3013" stroke-width="10"/>
 
-<!-- LION FACE -->
-<path d="M512 277
-Q424 266 390 343
-L373 444
-Q379 548 436 614
-Q470 654 512 676
-Q554 654 588 614
-Q645 548 651 444
-L634 343
-Q600 266 512 277Z"
-fill="url(#face)" stroke="#ffe1a0" stroke-width="7"/>
+  <path d="M512 119L813 226L786 592Q750 801 512 919Q274 801 238 592L211 226Z"
+        fill="url(#darkMetal)" stroke="url(#gold)" stroke-width="6"/>
 
-<!-- FOREHEAD -->
-<path d="M423 350Q512 286 601 350
-L571 418Q512 442 453 418Z"
-fill="#30201a" stroke="#d59d48" stroke-width="6"/>
-<path d="M512 303L512 407"
-stroke="#f5d17f" stroke-width="5" opacity=".8"/>
-<path d="M448 353L512 390L576 353"
-fill="none" stroke="#e9bb64" stroke-width="7"/>
+  <g clip-path="url(#shieldClip)">
+    <rect x="210" y="110" width="610" height="820" fill="url(#metalTexture)"/>
+    <path d="M512 130V910" stroke="#d5aa5b" stroke-opacity=".1" stroke-width="2"/>
+  </g>
 
-<!-- EYEBROWS -->
-<path d="M397 430Q445 389 489 428L464 453L405 457Z"
-fill="#171116" stroke="#d49b44" stroke-width="6"/>
-<path d="M627 430Q579 389 535 428L560 453L619 457Z"
-fill="#171116" stroke="#d49b44" stroke-width="6"/>
+  <!-- SHIELD ENGRAVINGS -->
+  <g fill="none" stroke="url(#gold)" stroke-width="4" opacity=".85">
+    <path d="M230 280L270 300L250 350L291 378"/>
+    <path d="M794 280L754 300L774 350L733 378"/>
+    <path d="M245 460L286 480L268 520"/>
+    <path d="M779 460L738 480L756 520"/>
+    <path d="M264 620L306 637L293 677"/>
+    <path d="M760 620L718 637L731 677"/>
+  </g>
 
-<!-- EYES -->
-<path d="M410 445L474 435L454 467L416 463Z"
-fill="url(#purple)" filter="url(#glow)"/>
-<path d="M614 445L550 435L570 467L608 463Z"
-fill="url(#purple)" filter="url(#glow)"/>
-<path d="M430 447L462 445M594 447L562 445"
-stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <!-- CROWN -->
+  <g stroke="url(#goldBright)" stroke-linejoin="round">
+    <path d="M333 245L285 128L395 185L512 76L629 185L739 128L691 245Z"
+          fill="url(#gold)" stroke-width="12"/>
+    <path d="M351 224L512 281L673 224L665 265L512 307L359 265Z"
+          fill="#6c451a" stroke-width="6"/>
+    <path d="M348 231L512 282L676 231"
+          fill="none" stroke="#fff6c9" stroke-width="7"/>
+    <path d="M395 185L422 242L512 267L602 242L629 185"
+          fill="none" stroke="#704619" stroke-width="8"/>
+    <path d="M367 210L397 232M657 232L687 210"
+          fill="none" stroke="#fff0ae" stroke-width="4"/>
+  </g>
 
-<!-- MUZZLE -->
-<path d="M428 495Q458 467 488 486L512 508L536 486
-Q566 467 596 495Q588 548 512 573Q436 548 428 495Z"
-fill="#dca653" stroke="#6f4219" stroke-width="7"/>
+  <!-- CROWN JEWELS -->
+  <g>
+    <path d="M512 98L542 143L512 179L482 143Z"
+          fill="url(#purple)" stroke="#fff0c8" stroke-width="6"/>
+    <path d="M395 179L421 204L395 231L369 204Z"
+          fill="url(#purple)" stroke="#ffe2a1" stroke-width="4"/>
+    <path d="M629 179L655 204L629 231L603 204Z"
+          fill="url(#purple)" stroke="#ffe2a1" stroke-width="4"/>
+    <g fill="#fff5ce">
+      <circle cx="285" cy="128" r="10"/>
+      <circle cx="739" cy="128" r="10"/>
+      <circle cx="512" cy="76" r="13"/>
+    </g>
+    <g fill="none" stroke="#fff0b0" stroke-width="3" opacity=".8">
+      <path d="M512 119V158M492 143H532"/>
+      <path d="M395 191V217M382 204H408"/>
+      <path d="M629 191V217M616 204H642"/>
+    </g>
+  </g>
 
-<path d="M473 509Q512 486 551 509L512 542Z"
-fill="#20131a" stroke="#f3d28a" stroke-width="5"/>
+  <!-- LION MANE BASE -->
+  <path d="M512 269
+    C405 225 295 295 294 420
+    C234 466 255 609 337 670
+    C350 763 433 817 512 844
+    C591 817 674 763 687 670
+    C769 609 790 466 730 420
+    C729 295 619 225 512 269Z"
+    fill="url(#gold)" stroke="#ffe4a0" stroke-width="9"/>
 
-<path d="M512 542L512 577
-M512 577Q478 604 452 573
-M512 577Q546 604 572 573"
-fill="none" stroke="#2b1517" stroke-width="8"
-stroke-linecap="round"/>
+  <!-- MANE PRIMARY LAYERS -->
+  <g stroke="#593512" stroke-width="10" stroke-linejoin="round">
+    <path d="M405 293Q330 269 294 365L359 405L317 468L390 451L432 365Z"
+          fill="#a96c22"/>
+    <path d="M354 379Q285 413 309 523L376 514L348 581L418 544L414 445Z"
+          fill="#e4b75c"/>
+    <path d="M358 516Q314 589 379 677L430 628L450 710L480 630L426 547Z"
+          fill="#a86a20"/>
+    <path d="M392 638Q368 708 443 767L475 699L512 786L536 703L488 652Z"
+          fill="#e4b75c"/>
 
-<!-- WHISKER DOTS -->
-<g fill="#ffe1a0">
-  <circle cx="456" cy="533" r="5"/>
-  <circle cx="476" cy="546" r="4"/>
-  <circle cx="568" cy="533" r="5"/>
-  <circle cx="548" cy="546" r="4"/>
-</g>
+    <path d="M619 293Q694 269 730 365L665 405L707 468L634 451L592 365Z"
+          fill="#a96c22"/>
+    <path d="M670 379Q739 413 715 523L648 514L676 581L606 544L610 445Z"
+          fill="#e4b75c"/>
+    <path d="M666 516Q710 589 645 677L594 628L574 710L544 630L598 547Z"
+          fill="#a86a20"/>
+    <path d="M632 638Q656 708 581 767L549 699L512 786L488 703L536 652Z"
+          fill="#e4b75c"/>
+  </g>
 
-<!-- LOWER MANE -->
-<path d="M420 605Q461 641 512 646Q563 641 604 605
-L581 687L512 735L443 687Z"
-fill="#26191b" stroke="url(#gold)" stroke-width="7"/>
-<path d="M463 648L512 704L561 648"
-fill="none" stroke="#e4b75f" stroke-width="9"/>
+  <!-- MANE INNER DETAIL -->
+  <g fill="none" stroke="#fff0b2" stroke-width="6"
+     stroke-linecap="round" opacity=".8">
+    <path d="M320 350Q347 306 393 303"/>
+    <path d="M307 459Q338 421 382 415"/>
+    <path d="M342 560Q367 527 407 516"/>
+    <path d="M391 681Q422 710 461 722"/>
+    <path d="M704 350Q677 306 631 303"/>
+    <path d="M717 459Q686 421 642 415"/>
+    <path d="M682 560Q657 527 617 516"/>
+    <path d="M633 681Q602 710 563 722"/>
+  </g>
 
-<!-- SIDE ORNAMENTS -->
-<g fill="none" stroke="url(#gold)" stroke-width="5">
-  <path d="M278 500L314 524L292 552L326 570"/>
-  <path d="M746 500L710 524L732 552L698 570"/>
-  <path d="M300 631L340 644L330 674"/>
-  <path d="M724 631L684 644L694 674"/>
-</g>
+  <!-- LION HEAD -->
+  <path d="M512 278
+    Q421 263 385 347
+    L365 451
+    Q371 555 434 630
+    Q470 677 512 700
+    Q554 677 590 630
+    Q653 555 659 451
+    L639 347
+    Q603 263 512 278Z"
+    fill="url(#face)" stroke="#ffe5aa" stroke-width="8"/>
 
-<!-- FOOTBALL MEDALLION -->
-<circle cx="512" cy="762" r="68"
-        fill="#08090d" stroke="url(#gold)" stroke-width="9"/>
-<circle cx="512" cy="762" r="57"
-        fill="none" stroke="#f3d48b" stroke-width="3"/>
-<path d="M512 725L541 746L530 781L494 781L483 746Z"
-      fill="url(#gold)" stroke="#fff0b0" stroke-width="4"/>
-<path d="M512 725L512 706M483 746L461 740
-M541 746L563 740M494 781L480 803
-M530 781L544 803"
-fill="none" stroke="#dcb25d" stroke-width="7"/>
+  <!-- FOREHEAD ARMOR -->
+  <path d="M408 357Q512 281 616 357L582 425Q512 454 442 425Z"
+        fill="#30201b" stroke="url(#gold)" stroke-width="7"/>
+  <path d="M512 303L512 421" stroke="#f5d17f" stroke-width="5"/>
+  <path d="M438 355L512 397L586 355"
+        fill="none" stroke="#e9bb64" stroke-width="8"/>
 
-<!-- BOTTOM RIBBON -->
-<path d="M276 850L512 820L748 850L706 916L512 946L318 916Z"
-fill="url(#gold)" stroke="#fff0b1" stroke-width="5"/>
-<path d="M302 859L512 836L722 859L692 902L512 928L332 902Z"
-fill="#171116" stroke="#76501f" stroke-width="5"/>
+  <!-- EYEBROWS -->
+  <path d="M391 437Q443 390 493 430L467 467L405 469Z"
+        fill="#171116" stroke="#d49b44" stroke-width="7"/>
+  <path d="M633 437Q581 390 531 430L557 467L619 469Z"
+        fill="#171116" stroke="#d49b44" stroke-width="7"/>
 
-<!-- BRAND LETTERING -->
-<text x="512" y="900" text-anchor="middle"
-font-family="Arial,sans-serif" font-size="66"
-font-weight="900" letter-spacing="9"
-fill="url(#brightGold)" stroke="#56350f" stroke-width="2">
-XVR
-</text>
+  <!-- EYES -->
+  <path d="M407 449L478 437L457 476L414 469Z"
+        fill="url(#purple)" filter="url(#softGlow)"/>
+  <path d="M617 449L546 437L567 476L610 469Z"
+        fill="url(#purple)" filter="url(#softGlow)"/>
+  <path d="M430 451L463 447M594 451L561 447"
+        stroke="#fff" stroke-width="5" stroke-linecap="round"/>
 
-<!-- SMALL STARS -->
-<g fill="url(#brightGold)">
-  <path d="M257 835L267 855L287 865L267 875L257 895L247 875L227 865L247 855Z"/>
-  <path d="M767 835L777 855L797 865L777 875L767 895L757 875L737 865L757 855Z"/>
-</g>
+  <!-- NOSE BRIDGE -->
+  <path d="M512 407L490 475L512 493L534 475Z"
+        fill="url(#gold)" stroke="#71451a" stroke-width="5"/>
 
-<!-- MICRO DETAILS -->
-<g fill="#ffe7a3">
-  <circle cx="256" cy="236" r="5"/>
-  <circle cx="768" cy="236" r="5"/>
-  <circle cx="256" cy="745" r="5"/>
-  <circle cx="768" cy="745" r="5"/>
-  <circle cx="512" cy="970" r="5"/>
-</g>
+  <!-- MUZZLE -->
+  <path d="M420 501Q458 467 488 486L512 510L536 486
+    Q566 467 604 501Q592 558 512 582Q432 558 420 501Z"
+    fill="url(#muzzle)" stroke="#71451a" stroke-width="8"/>
+
+  <!-- NOSE -->
+  <path d="M470 508Q512 482 554 508L512 548Z"
+        fill="#20131a" stroke="#f3d28a" stroke-width="6"/>
+  <path d="M486 510Q512 495 538 510"
+        fill="none" stroke="#fff0b0" stroke-width="4"/>
+
+  <!-- MOUTH -->
+  <path d="M512 547L512 587
+    M512 587Q479 615 450 580
+    M512 587Q545 615 574 580"
+    fill="none" stroke="#281418" stroke-width="9"
+    stroke-linecap="round"/>
+
+  <!-- WHISKER MARKS -->
+  <g fill="#ffe1a0">
+    <circle cx="453" cy="539" r="6"/>
+    <circle cx="477" cy="553" r="5"/>
+    <circle cx="571" cy="539" r="6"/>
+    <circle cx="547" cy="553" r="5"/>
+  </g>
+
+  <!-- LOWER MANE -->
+  <path d="M416 617Q462 659 512 666Q562 659 608 617
+    L582 710L512 758L442 710Z"
+    fill="#21171a" stroke="url(#gold)" stroke-width="8"/>
+  <path d="M462 665L512 725L562 665"
+        fill="none" stroke="#e4b75f" stroke-width="10"/>
+
+  <!-- FOOTBALL MEDALLION -->
+  <circle cx="512" cy="778" r="65"
+          fill="#08090d" stroke="url(#gold)" stroke-width="10"/>
+  <circle cx="512" cy="778" r="53"
+          fill="none" stroke="#f3d48b" stroke-width="3"/>
+  <path d="M512 739L543 761L531 797L493 797L481 761Z"
+        fill="url(#gold)" stroke="#fff0b0" stroke-width="4"/>
+  <path d="M512 739L512 720M481 761L459 754M543 761L565 754
+    M493 797L478 819M531 797L546 819"
+    fill="none" stroke="#dcb25d" stroke-width="7"/>
+
+  <!-- SIDE DETAILS -->
+  <g fill="none" stroke="url(#gold)" stroke-width="5">
+    <path d="M270 493L311 521L289 553L329 577"/>
+    <path d="M754 493L713 521L735 553L695 577"/>
+    <path d="M292 636L337 652L326 687"/>
+    <path d="M732 636L687 652L698 687"/>
+  </g>
+
+  <!-- RIBBON -->
+  <path d="M269 856L512 824L755 856L711 924L512 956L313 924Z"
+        fill="url(#gold)" stroke="#fff1b1" stroke-width="6"/>
+  <path d="M296 864L512 840L728 864L697 909L512 936L327 909Z"
+        fill="#171116" stroke="#76501f" stroke-width="5"/>
+
+  <!-- XVR LETTERING -->
+  <text x="512" y="907" text-anchor="middle"
+        font-family="Arial,sans-serif"
+        font-size="68" font-weight="900"
+        letter-spacing="10"
+        fill="url(#goldBright)"
+        stroke="#56350f" stroke-width="2">
+    XVR
+  </text>
+
+  <!-- STARS -->
+  <g fill="url(#goldBright)" stroke="#fff0b0" stroke-width="2">
+    <path d="M247 840L258 858L279 867L258 876L247 895L236 876L215 867L236 858Z"/>
+    <path d="M777 840L788 858L809 867L788 876L777 895L766 876L745 867L766 858Z"/>
+  </g>
+
+  <!-- MICRO DETAILS -->
+  <g fill="#ffe7a3">
+    <circle cx="255" cy="240" r="5"/>
+    <circle cx="769" cy="240" r="5"/>
+    <circle cx="256" cy="748" r="5"/>
+    <circle cx="768" cy="748" r="5"/>
+    <circle cx="512" cy="977" r="5"/>
+  </g>
 </svg>
