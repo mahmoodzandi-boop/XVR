@@ -3,32 +3,51 @@ import type { AppData, User } from '../types'
 import { seedData } from './seed'
 
 /* =====================================
-   XVR STORAGE ENGINE
+   XVR STORAGE ENGINE V2.1
 ===================================== */
 
 const DATA_KEY = 'xvr.data.v2'
 const USER_KEY = 'xvr.session.v2'
 const TOKEN_KEY = 'xvr.token.v1'
+const REVISION_KEY = 'xvr.data-revision.v1'
 
 const API_BASE = '/api'
-
 const DATA_VERSION = 2
 
 type RemoteDataResponse = {
-  data: AppData
-  revision?: number
-  updatedAt?: string
+  data: AppData | null
+  revision: number
+  created?: boolean
 }
 
 export type SyncResult = {
   success: boolean
   data?: AppData
   revision?: number
+  conflict?: boolean
   message: string
 }
 
+type ServerError = {
+  error?: string
+  conflict?: boolean
+  revision?: number
+  data?: AppData
+}
+
+class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public details?: ServerError
+  ) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
 /* =====================================
-   SAFE STORAGE HELPERS
+   SAFE LOCAL STORAGE
 ===================================== */
 
 function readLocal(key: string): string | null {
@@ -61,13 +80,15 @@ function cloneSeed(): AppData {
   return structuredClone(seedData)
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value)
+}
+
 /* =====================================
    DATA VALIDATION
 ===================================== */
-
-function isRecord(value: unknown): value is Record<string, any> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function isValidAppData(value: unknown): value is AppData {
   if (!isRecord(value)) return false
@@ -108,12 +129,14 @@ function normalizeData(value: unknown): AppData {
 
   const result = {
     ...base,
-    ...value
+    ...value,
+    club: {
+      ...base.club,
+      ...(isRecord(value.club) ? value.club : {})
+    }
   }
 
-  if (!isValidAppData(result)) {
-    return base
-  }
+  if (!isValidAppData(result)) return base
 
   return structuredClone(result)
 }
@@ -137,9 +160,7 @@ export function loadData(): AppData {
     console.warn('XVR: Local data could not be loaded.')
   }
 
-  // نسخه قدیمی را به شکل خودکار به داده‌های ساختگی تبدیل نمی‌کنیم.
   removeLocal('xvr.data.v1')
-
   return cloneSeed()
 }
 
@@ -154,6 +175,7 @@ export function saveData(data: AppData): boolean {
 
 export function clearLocalData(): void {
   removeLocal(DATA_KEY)
+  removeLocal(REVISION_KEY)
 }
 
 /* =====================================
@@ -166,14 +188,15 @@ function isValidUser(value: unknown): value is User {
   return (
     typeof value.id === 'string' &&
     typeof value.name === 'string' &&
-    ['admin', 'coach', 'captain', 'player'].includes(value.role)
+    ['admin', 'coach', 'captain', 'player'].includes(
+      String(value.role)
+    )
   )
 }
 
 export function getSession(): User | null {
   try {
     const raw = readLocal(USER_KEY)
-
     if (!raw) return null
 
     const parsed: unknown = JSON.parse(raw)
@@ -213,10 +236,28 @@ export function getToken(): string {
 }
 
 export function setToken(token: string | null): void {
-  if (token && token.trim()) {
-    writeLocal(TOKEN_KEY, token)
+  if (token?.trim()) {
+    writeLocal(TOKEN_KEY, token.trim())
   } else {
     removeLocal(TOKEN_KEY)
+  }
+}
+
+export function getRemoteRevision(): number | undefined {
+  const value = readLocal(REVISION_KEY)
+
+  if (!value) return undefined
+
+  const revision = Number(value)
+
+  return Number.isInteger(revision) && revision >= 0
+    ? revision
+    : undefined
+}
+
+function setRemoteRevision(revision: number): void {
+  if (Number.isInteger(revision) && revision >= 0) {
+    writeLocal(REVISION_KEY, String(revision))
   }
 }
 
@@ -242,60 +283,131 @@ async function serverRequest<T>(
     headers.set('Authorization', `Bearer ${token}`)
   }
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers,
-    cache: 'no-store'
-  })
+  let response: Response
 
-  if (!response.ok) {
-    if (response.status === 401) {
-      throw new Error('نشست شما معتبر نیست. دوباره وارد شوید.')
-    }
-
-    if (response.status === 403) {
-      throw new Error('اجازه دسترسی به این اطلاعات را ندارید.')
-    }
-
-    throw new Error(`خطای سرور: ${response.status}`)
+  try {
+    response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      headers,
+      cache: 'no-store'
+    })
+  } catch {
+    throw new Error('ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.')
   }
 
-  return response.json() as Promise<T>
+  let result: unknown
+
+  try {
+    result = await response.json()
+  } catch {
+    result = null
+  }
+
+  if (!response.ok) {
+    const details = isRecord(result)
+      ? result as ServerError
+      : undefined
+
+    const message =
+      typeof details?.error === 'string'
+        ? details.error
+        : `خطای سرور: ${response.status}`
+
+    throw new ApiError(message, response.status, details)
+  }
+
+  return result as T
 }
 
 /* =====================================
-   REMOTE DATA: DOWNLOAD
+   SERVER SESSION VALIDATION
+===================================== */
+
+export async function validateRemoteSession(): Promise<boolean> {
+  if (!getToken()) return false
+
+  try {
+    const response = await serverRequest<{ user: User }>('/session')
+
+    if (!isValidUser(response.user)) {
+      return false
+    }
+
+    const currentUser = getSession()
+
+    if (currentUser && currentUser.id !== response.user.id) {
+      setSession(null)
+      setToken(null)
+      return false
+    }
+
+    setSession(response.user)
+    return true
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      setSession(null)
+      setToken(null)
+    }
+
+    return false
+  }
+}
+
+export async function logoutRemote(): Promise<void> {
+  try {
+    if (getToken()) {
+      await serverRequest<{ success: boolean }>('/logout', {
+        method: 'POST'
+      })
+    }
+  } catch {
+    console.warn('XVR: Remote logout could not be completed.')
+  } finally {
+    setSession(null)
+    setToken(null)
+  }
+}
+
+/* =====================================
+   DOWNLOAD REMOTE DATA
 ===================================== */
 
 export async function fetchRemoteData(): Promise<SyncResult> {
   try {
-    const response = await serverRequest<
-      RemoteDataResponse | AppData
-    >('/data', {
-      method: 'GET'
-    })
+    const response = await serverRequest<RemoteDataResponse>(
+      '/data',
+      { method: 'GET' }
+    )
 
-    const remoteData = isRecord(response) && 'data' in response
-      ? response.data
-      : response
-
-    if (!isValidAppData(remoteData)) {
-      throw new Error('اطلاعات دریافتی از سرور معتبر نیست.')
+    if (
+      !response ||
+      !Number.isInteger(response.revision) ||
+      response.revision < 0
+    ) {
+      throw new Error('پاسخ سرور معتبر نیست.')
     }
 
-    const data = structuredClone(remoteData)
+    setRemoteRevision(response.revision)
 
+    if (response.data === null) {
+      return {
+        success: true,
+        revision: response.revision,
+        message: 'اطلاعات سرور هنوز مقداردهی اولیه نشده است.'
+      }
+    }
+
+    if (!isValidAppData(response.data)) {
+      throw new Error('ساختار اطلاعات دریافتی معتبر نیست.')
+    }
+
+    const data = structuredClone(response.data)
     saveData(data)
-
-    const revision =
-      isRecord(response) && typeof response.revision === 'number'
-        ? response.revision
-        : undefined
 
     return {
       success: true,
       data,
-      revision,
+      revision: response.revision,
       message: 'اطلاعات از سرور دریافت شد.'
     }
   } catch (error) {
@@ -303,17 +415,70 @@ export async function fetchRemoteData(): Promise<SyncResult> {
       success: false,
       message: error instanceof Error
         ? error.message
-        : 'دریافت اطلاعات از سرور ناموفق بود.'
+        : 'دریافت اطلاعات ناموفق بود.'
     }
   }
 }
 
 /* =====================================
-   REMOTE DATA: UPLOAD
+   INITIALIZE REMOTE DATA
+===================================== */
+
+export async function bootstrapRemoteData(
+  data: AppData
+): Promise<SyncResult> {
+  if (!isValidAppData(data)) {
+    return {
+      success: false,
+      message: 'اطلاعات اولیه معتبر نیست.'
+    }
+  }
+
+  try {
+    const response = await serverRequest<RemoteDataResponse>(
+      '/data',
+      {
+        method: 'POST',
+        body: JSON.stringify({ data })
+      }
+    )
+
+    if (
+      !response ||
+      !Number.isInteger(response.revision) ||
+      !isValidAppData(response.data)
+    ) {
+      throw new Error('پاسخ مقداردهی اولیه معتبر نیست.')
+    }
+
+    setRemoteRevision(response.revision)
+    saveData(response.data)
+
+    return {
+      success: true,
+      data: response.data,
+      revision: response.revision,
+      message: response.created
+        ? 'اطلاعات اولیه باشگاه در سرور ثبت شد.'
+        : 'اطلاعات موجود سرور دریافت شد.'
+    }
+  } catch (error) {
+    return {
+      success: false,
+      message: error instanceof Error
+        ? error.message
+        : 'مقداردهی اولیه سرور ناموفق بود.'
+    }
+  }
+}
+
+/* =====================================
+   UPLOAD REMOTE DATA
 ===================================== */
 
 export async function pushRemoteData(
-  data: AppData
+  data: AppData,
+  revision = getRemoteRevision()
 ): Promise<SyncResult> {
   if (!isValidAppData(data)) {
     return {
@@ -322,34 +487,70 @@ export async function pushRemoteData(
     }
   }
 
+  if (revision === undefined) {
+    return {
+      success: false,
+      message: 'ابتدا باید اطلاعات سرور دریافت و همگام‌سازی شوند.'
+    }
+  }
+
   try {
-    const response = await serverRequest<
-      RemoteDataResponse | { success: boolean; revision?: number }
-    >('/data', {
+    const response = await serverRequest<{
+      data?: AppData
+      revision?: number
+      success?: boolean
+    }>('/data', {
       method: 'PUT',
       body: JSON.stringify({
         version: DATA_VERSION,
-        data
+        data,
+        revision
       })
     })
 
-    const revision =
-      isRecord(response) && typeof response.revision === 'number'
-        ? response.revision
-        : undefined
+    if (
+      !Number.isInteger(response.revision) ||
+      response.revision === undefined
+    ) {
+      throw new Error('شماره نسخه دریافتی از سرور معتبر نیست.')
+    }
+
+    setRemoteRevision(response.revision)
+
+    const savedData = isValidAppData(response.data)
+      ? response.data
+      : data
+
+    saveData(savedData)
 
     return {
       success: true,
-      data,
-      revision,
-      message: 'اطلاعات با موفقیت به سرور ارسال شد.'
+      data: savedData,
+      revision: response.revision,
+      message: 'اطلاعات با موفقیت همگام‌سازی شد.'
     }
   } catch (error) {
+    if (error instanceof ApiError && error.status === 409) {
+      const remoteRevision = error.details?.revision
+
+      if (typeof remoteRevision === 'number') {
+        setRemoteRevision(remoteRevision)
+      }
+
+      return {
+        success: false,
+        conflict: true,
+        revision: remoteRevision,
+        data: error.details?.data,
+        message: error.message
+      }
+    }
+
     return {
       success: false,
       message: error instanceof Error
         ? error.message
-        : 'ارسال اطلاعات به سرور ناموفق بود.'
+        : 'ارسال اطلاعات ناموفق بود.'
     }
   }
 }
