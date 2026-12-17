@@ -61,6 +61,37 @@ interface RateRecord {
   resetAt: number;
 }
 
+interface NotificationRecord {
+  id: string;
+  title: string;
+  body: string;
+  kind: "general" | "training" | "match" | "team" | "system";
+  createdAt: string;
+  createdBy: string;
+  recipientIds: string[] | null;
+  readBy: string[];
+}
+
+interface AuditRecord {
+  id: string;
+  actorId: string;
+  actorName: string;
+  action: string;
+  target?: string;
+  createdAt: string;
+  details?: Record<string, unknown>;
+}
+
+interface ReleaseManifest {
+  version: string;
+  minimumVersion: string;
+  title: string;
+  notes: string[];
+  forceUpdate: boolean;
+  publishedAt: string;
+  publishedBy: string;
+}
+
 interface Env {
   CHAT_ROOM: DurableObjectNamespace;
   ASSETS: Fetcher;
@@ -73,7 +104,7 @@ type ApiResult = {
   data?: AppData;
 };
 
-const APP_VERSION = "3.0.0";
+const APP_VERSION = "3.1.0";
 const DATA_VERSION = 2;
 
 const SESSION_TTL = 30 * 24 * 60 * 60 * 1000;
@@ -81,6 +112,14 @@ const SESSION_TTL = 30 * 24 * 60 * 60 * 1000;
 const DATA_KEY = "xvr:app-data:v1";
 const REVISION_KEY = "xvr:data-revision:v1";
 const MESSAGE_KEY = "messages";
+const NOTIFICATION_KEY = "xvr:notifications:v1";
+const AUDIT_KEY = "xvr:audit-log:v1";
+const RELEASE_KEY = "xvr:release-manifest:v1";
+const READ_STATE_PREFIX = "xvr:notification-read:";
+const MAX_NOTIFICATIONS = 500;
+const MAX_AUDIT_EVENTS = 500;
+const MAX_NOTIFICATION_BODY = 1200;
+const MAX_AUDIT_RETURN = 100;
 
 const PREFIX = "\u2063XVR1:";
 
@@ -156,8 +195,12 @@ function json(data: unknown, status = 200): Response {
   return Response.json(data, {
     status,
     headers: {
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff"
+      "Cache-Control": "no-store, no-cache, must-revalidate",
+      "Pragma": "no-cache",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
     }
   });
 }
@@ -193,10 +236,21 @@ function isSafeUser(value: unknown): value is SafeUser {
 
   return (
     typeof value.id === "string" &&
+    value.id.length > 0 &&
+    value.id.length <= 80 &&
     typeof value.name === "string" &&
+    value.name.length > 0 &&
+    value.name.length <= 100 &&
     ["admin", "coach", "captain", "player"].includes(
       String(value.role)
-    )
+    ) &&
+    (value.isOwner === undefined || typeof value.isOwner === "boolean") &&
+    (value.playerId === undefined || typeof value.playerId === "string") &&
+    (value.captainRank === undefined ||
+      (typeof value.captainRank === "number" &&
+       Number.isInteger(value.captainRank) &&
+       value.captainRank >= 1 &&
+       value.captainRank <= 10))
   );
 }
 
@@ -244,6 +298,61 @@ function getToken(
   }
 
   return url.searchParams.get("token") ?? "";
+}
+
+async function readJsonBody<T>(
+  request: Request,
+  maxBytes = MAX_DATA_SIZE
+): Promise<T> {
+  const declaredLength = Number(
+    request.headers.get("content-length") ?? 0
+  );
+
+  if (
+    Number.isFinite(declaredLength) &&
+    declaredLength > maxBytes
+  ) {
+    throw new Error("درخواست بیش از حد بزرگ است.");
+  }
+
+  if (!request.body) {
+    throw new Error("بدنه درخواست خالی است.");
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+
+      total += value.byteLength;
+
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error("درخواست بیش از حد بزرگ است.");
+      }
+
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return JSON.parse(
+    new TextDecoder().decode(bytes)
+  ) as T;
 }
 
 function bodySize(value: unknown): number {
@@ -321,6 +430,12 @@ function sanitizePlayer(
     phone: _phone,
     birthDate: _birthDate,
     notes: _notes,
+    email: _email,
+    address: _address,
+    parentPhone: _parentPhone,
+    guardianPhone: _guardianPhone,
+    emergencyContact: _emergencyContact,
+    medicalNotes: _medicalNotes,
     ...publicPlayer
   } = raw;
 
@@ -347,6 +462,11 @@ function visibleData(
 
     return sanitizePlayer(raw, ownPlayer);
   });
+
+  // Internal audit records are visible only to staff and the owner.
+  if (Array.isArray(result.auditEvents)) {
+    result.auditEvents = [];
+  }
 
   // Financial and equipment records are private.
   if (user.role === "player") {
@@ -406,15 +526,41 @@ export class ChatRoom {
       }
 
       if (!isSafeUser(record.user)) {
+        await this.state.storage.delete(`session:${token}`);
         return null;
       }
 
-      return record.user;
+      const currentUser = users.find(
+        item => item.id === record.user.id
+      );
+
+      if (!currentUser) {
+        await this.state.storage.delete(`session:${token}`);
+        return null;
+      }
+
+      // Roles and ownership always come from the trusted server registry.
+      return safeUser(currentUser);
     }
 
-    // Compatibility with old session records.
+    // Migrate compatible legacy sessions through the trusted account registry.
     if (isSafeUser(record)) {
-      return record;
+      const currentUser = users.find(
+        item => item.id === record.id
+      );
+
+      if (!currentUser) {
+        await this.state.storage.delete(`session:${token}`);
+        return null;
+      }
+
+      const migrated: SessionRecord = {
+        user: safeUser(currentUser),
+        expiresAt: Date.now() + SESSION_TTL
+      };
+
+      await this.state.storage.put(`session:${token}`, migrated);
+      return migrated.user;
     }
 
     return null;
@@ -429,7 +575,7 @@ export class ChatRoom {
     };
 
     try {
-      body = await request.json();
+      body = await readJsonBody<typeof body>(request);
     } catch {
       return json(
         { error: "درخواست نامعتبر است." },
@@ -518,6 +664,7 @@ export class ChatRoom {
         expiresAt: now + SESSION_TTL
       } satisfies SessionRecord
     );
+    await this.writeAudit(publicUser, "auth.login");
 
     return json({
       user: publicUser,
@@ -532,6 +679,8 @@ export class ChatRoom {
     const token = getToken(request, url);
 
     if (token) {
+      const sessionUser = await this.authenticate(token);
+      if (sessionUser) await this.writeAudit(sessionUser, "auth.logout");
       await this.state.storage.delete(
         `session:${token}`
       );
@@ -558,6 +707,175 @@ export class ChatRoom {
     }
 
     return json({ success: true });
+  }
+
+  /* =======================================================
+     AUDIT, NOTIFICATIONS & RELEASE MANAGEMENT
+  ======================================================= */
+
+  private async writeAudit(
+    user: SafeUser,
+    action: string,
+    target?: string,
+    details?: Record<string, unknown>
+  ): Promise<void> {
+    const event: AuditRecord = {
+      id: crypto.randomUUID(),
+      actorId: user.id,
+      actorName: user.name,
+      action: action.slice(0, 80),
+      ...(target ? { target: target.slice(0, 120) } : {}),
+      createdAt: new Date().toISOString(),
+      ...(details ? { details } : {})
+    };
+    await this.state.storage.transaction(async transaction => {
+      const current = await transaction.get<AuditRecord[]>(AUDIT_KEY) ?? [];
+      await transaction.put(AUDIT_KEY, [...current, event].slice(-MAX_AUDIT_EVENTS));
+    });
+  }
+
+  private async listNotifications(user: SafeUser): Promise<Response> {
+    const all = await this.state.storage.get<NotificationRecord[]>(NOTIFICATION_KEY) ?? [];
+    const visible = all
+      .filter(item => !item.recipientIds || item.recipientIds.includes(user.id))
+      .map(({ readBy, ...item }) => ({ ...item, read: readBy.includes(user.id) }));
+    return json({ notifications: visible.slice(-MAX_NOTIFICATIONS), unreadCount: visible.filter(item => !item.read).length });
+  }
+
+  private async createNotification(request: Request, user: SafeUser): Promise<Response> {
+    if (!isPrivileged(user)) return json({ error: "اجازه ارسال اعلان ندارید." }, 403);
+    let body: { title?: unknown; body?: unknown; kind?: unknown; recipientIds?: unknown };
+    try { body = await readJsonBody<typeof body>(request, 16_000); }
+    catch { return json({ error: "درخواست اعلان معتبر نیست یا بیش از حد بزرگ است." }, 400); }
+
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const message = typeof body.body === "string" ? body.body.trim() : "";
+    const allowedKinds = ["general", "training", "match", "team", "system"];
+    const kind = allowedKinds.includes(String(body.kind)) ? body.kind as NotificationRecord["kind"] : "general";
+    if (!title || title.length > 100 || !message || message.length > MAX_NOTIFICATION_BODY) {
+      return json({ error: "عنوان یا متن اعلان معتبر نیست." }, 400);
+    }
+
+    let recipientIds: string[] | null = null;
+    if (body.recipientIds !== undefined && body.recipientIds !== null) {
+      if (!Array.isArray(body.recipientIds) || body.recipientIds.length > users.length ||
+          !body.recipientIds.every(id => typeof id === "string" && users.some(account => account.id === id))) {
+        return json({ error: "فهرست دریافت‌کنندگان معتبر نیست." }, 400);
+      }
+      recipientIds = [...new Set(body.recipientIds as string[])];
+    }
+
+    const all = await this.state.storage.get<NotificationRecord[]>(NOTIFICATION_KEY) ?? [];
+    const item: NotificationRecord = {
+      id: crypto.randomUUID(), title, body: message, kind,
+      createdAt: new Date().toISOString(), createdBy: user.name,
+      recipientIds, readBy: []
+    };
+    await this.state.storage.put(NOTIFICATION_KEY, [...all, item].slice(-MAX_NOTIFICATIONS));
+    await this.writeAudit(user, "notification.create", item.id, { kind, targeted: !!recipientIds });
+    await this.broadcastNotification(item);
+    return json({ success: true, notification: item }, 201);
+  }
+
+  private async markNotificationRead(id: string, user: SafeUser): Promise<Response> {
+    if (!id || id.length > 100) return json({ error: "شناسه اعلان معتبر نیست." }, 400);
+    const result = await this.state.storage.transaction(async transaction => {
+      const all = await transaction.get<NotificationRecord[]>(NOTIFICATION_KEY) ?? [];
+      const index = all.findIndex(item => item.id === id && (!item.recipientIds || item.recipientIds.includes(user.id)));
+      if (index < 0) return false;
+      const item = all[index];
+      if (!item.readBy.includes(user.id)) item.readBy = [...item.readBy, user.id];
+      all[index] = item;
+      await transaction.put(NOTIFICATION_KEY, all);
+      return true;
+    });
+    if (!result) return json({ error: "اعلان پیدا نشد." }, 404);
+    return json({ success: true, id, read: true });
+  }
+
+  private async deleteNotification(id: string, user: SafeUser): Promise<Response> {
+    if (!isPrivileged(user)) return json({ error: "اجازه حذف اعلان ندارید." }, 403);
+    const removed = await this.state.storage.transaction(async transaction => {
+      const all = await transaction.get<NotificationRecord[]>(NOTIFICATION_KEY) ?? [];
+      const item = all.find(entry => entry.id === id);
+      if (!item) return null;
+      await transaction.put(NOTIFICATION_KEY, all.filter(entry => entry.id !== id));
+      return item;
+    });
+    if (!removed) return json({ error: "اعلان پیدا نشد." }, 404);
+    await this.writeAudit(user, "notification.delete", id);
+    await this.broadcastNotificationDeleted(removed);
+    return json({ success: true });
+  }
+
+  private async getReleaseManifest(): Promise<Response> {
+    const manifest = await this.state.storage.get<ReleaseManifest>(RELEASE_KEY);
+    return json({
+      application: "XVR",
+      serverVersion: APP_VERSION,
+      dataVersion: DATA_VERSION,
+      release: manifest ?? {
+        version: APP_VERSION,
+        minimumVersion: "1.0.0",
+        title: "به‌روزرسانی XVR",
+        notes: [],
+        forceUpdate: false,
+        publishedAt: new Date(0).toISOString(),
+        publishedBy: "system"
+      }
+    });
+  }
+
+  private async publishRelease(request: Request, user: SafeUser): Promise<Response> {
+    if (!isOwner(user)) return json({ error: "فقط مالک اصلی می‌تواند نسخه جدید را منتشر کند." }, 403);
+    let body: { version?: unknown; minimumVersion?: unknown; title?: unknown; notes?: unknown; forceUpdate?: unknown };
+    try { body = await readJsonBody<typeof body>(request, 20_000); }
+    catch { return json({ error: "اطلاعات انتشار معتبر نیست." }, 400); }
+
+    const version = typeof body.version === "string" ? body.version.trim() : "";
+    const minimumVersion = typeof body.minimumVersion === "string" ? body.minimumVersion.trim() : "1.0.0";
+    const title = typeof body.title === "string" ? body.title.trim() : "به‌روزرسانی XVR";
+    const notes = Array.isArray(body.notes) ? body.notes.filter((item): item is string => typeof item === "string").slice(0, 30).map(item => item.slice(0, 300)) : [];
+    const semver = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+    if (!semver.test(version) || !semver.test(minimumVersion) || !title || title.length > 100) {
+      return json({ error: "شماره نسخه یا عنوان انتشار معتبر نیست." }, 400);
+    }
+    const release: ReleaseManifest = {
+      version, minimumVersion, title, notes,
+      forceUpdate: body.forceUpdate === true,
+      publishedAt: new Date().toISOString(), publishedBy: user.name
+    };
+    await this.state.storage.put(RELEASE_KEY, release);
+    await this.writeAudit(user, "release.publish", version, { forceUpdate: release.forceUpdate });
+    await this.broadcast({ type: "release_updated", release });
+    return json({ success: true, release });
+  }
+
+  private async adminOverview(user: SafeUser): Promise<Response> {
+    if (!isPrivileged(user)) return json({ error: "دسترسی غیرمجاز." }, 403);
+    const data = await this.state.storage.get<AppData>(DATA_KEY);
+    const messages = await this.history();
+    const notifications = await this.state.storage.get<NotificationRecord[]>(NOTIFICATION_KEY) ?? [];
+    return json({
+      revision: await this.revision(),
+      connectedUsers: this.state.getWebSockets().length,
+      counts: {
+        players: data?.players.length ?? 0,
+        trainings: data?.trainings.length ?? 0,
+        matches: data?.matches.length ?? 0,
+        announcements: data?.announcements.length ?? 0,
+        tactics: data?.tactics.length ?? 0,
+        messages: messages.length,
+        notifications: notifications.length
+      },
+      server: { version: APP_VERSION, dataVersion: DATA_VERSION, time: new Date().toISOString() }
+    });
+  }
+
+  private async getAuditLog(user: SafeUser): Promise<Response> {
+    if (!isOwner(user)) return json({ error: "فقط مالک اصلی به گزارش فعالیت‌ها دسترسی دارد." }, 403);
+    const events = await this.state.storage.get<AuditRecord[]>(AUDIT_KEY) ?? [];
+    return json({ events: events.slice(-MAX_AUDIT_RETURN).reverse() });
   }
 
   /* =======================================================
@@ -644,7 +962,7 @@ export class ChatRoom {
     };
 
     try {
-      body = await request.json();
+      body = await readJsonBody<typeof body>(request);
     } catch {
       return json(
         { error: "اطلاعات ارسالی معتبر نیست." },
@@ -702,10 +1020,8 @@ export class ChatRoom {
       );
 
     if (result.created) {
-      await this.sendDataUpdate(
-        result.revision,
-        user
-      );
+      await this.writeAudit(user, "data.bootstrap", "app-data", { revision: result.revision });
+      await this.sendDataUpdate(result.revision, user);
     }
 
     return json({
@@ -730,7 +1046,7 @@ export class ChatRoom {
     };
 
     try {
-      body = await request.json();
+      body = await readJsonBody<typeof body>(request);
     } catch {
       return json(
         { error: "درخواست نامعتبر است." },
@@ -857,10 +1173,8 @@ export class ChatRoom {
       );
     }
 
-    await this.sendDataUpdate(
-      result.revision,
-      user
-    );
+    await this.writeAudit(user, "data.update", key, { revision: result.revision });
+    await this.sendDataUpdate(result.revision, user);
 
     return json({
       data: visibleData(result.data, user),
@@ -893,7 +1207,7 @@ export class ChatRoom {
     };
 
     try {
-      body = await request.json();
+      body = await readJsonBody<typeof body>(request);
     } catch {
       return json(
         { error: "درخواست نامعتبر است." },
@@ -986,10 +1300,8 @@ export class ChatRoom {
       );
     }
 
-    await this.sendDataUpdate(
-      result.revision,
-      user
-    );
+    await this.writeAudit(user, "data.replace", "app-data", { revision: result.revision });
+    await this.sendDataUpdate(result.revision, user);
 
     return json({
       success: true,
@@ -1016,11 +1328,54 @@ export class ChatRoom {
     const encoded = JSON.stringify(payload);
 
     for (const socket of this.state.getWebSockets()) {
+      const user = await this.authenticateSocket(socket);
+
+      if (!user) {
+        try {
+          socket.close(1008, "Session expired");
+        } catch {
+          // Already closed.
+        }
+        continue;
+      }
+
       try {
         socket.send(encoded);
       } catch {
-        // Other connected users remain unaffected.
+        try {
+          socket.close(1011, "Delivery failed");
+        } catch {
+          // Already closed.
+        }
       }
+    }
+  }
+
+  private async broadcastNotification(item: NotificationRecord): Promise<void> {
+    const encoded = JSON.stringify({
+      type: "notification_created",
+      notification: {
+        id: item.id,
+        title: item.title,
+        body: item.body,
+        kind: item.kind,
+        createdAt: item.createdAt,
+        createdBy: item.createdBy
+      }
+    });
+    for (const socket of this.state.getWebSockets()) {
+      const current = await this.authenticateSocket(socket);
+      if (!current || (item.recipientIds && !item.recipientIds.includes(current.id))) continue;
+      try { socket.send(encoded); } catch { try { socket.close(1011, "Delivery failed"); } catch { /* closed */ } }
+    }
+  }
+
+  private async broadcastNotificationDeleted(item: NotificationRecord): Promise<void> {
+    const encoded = JSON.stringify({ type: "notification_deleted", id: item.id });
+    for (const socket of this.state.getWebSockets()) {
+      const current = await this.authenticateSocket(socket);
+      if (!current || (item.recipientIds && !item.recipientIds.includes(current.id))) continue;
+      try { socket.send(encoded); } catch { try { socket.close(1011, "Delivery failed"); } catch { /* closed */ } }
     }
   }
 
@@ -1033,28 +1388,17 @@ export class ChatRoom {
         | SafeUser
         | null;
 
-    if (!attachment) return null;
-
-    // New socket format: revalidate the session.
     if (
-      "user" in attachment &&
-      "token" in attachment
+      !attachment ||
+      !("user" in attachment) ||
+      !("token" in attachment) ||
+      typeof attachment.token !== "string"
     ) {
-      const current = await this.authenticate(
-        attachment.token
-      );
-
-      if (!current) return null;
-
-      return current;
+      return null;
     }
 
-    // Compatibility for old socket attachments.
-    if (isSafeUser(attachment)) {
-      return attachment;
-    }
-
-    return null;
+    // Every socket operation revalidates the live server-side session.
+    return this.authenticate(attachment.token);
   }
 
   /* =======================================================
@@ -1068,33 +1412,32 @@ export class ChatRoom {
 
     const now = Date.now();
 
-    const current =
-      await this.state.storage.get<RateRecord>(
-        key
-      );
+    return this.state.storage.transaction(
+      async transaction => {
+        const current =
+          await transaction.get<RateRecord>(key);
 
-    if (
-      !current ||
-      current.resetAt <= now
-    ) {
-      await this.state.storage.put(key, {
-        count: 1,
-        resetAt: now + MESSAGE_RATE_WINDOW
-      } satisfies RateRecord);
+        if (!current || current.resetAt <= now) {
+          await transaction.put(key, {
+            count: 1,
+            resetAt: now + MESSAGE_RATE_WINDOW
+          } satisfies RateRecord);
 
-      return true;
-    }
+          return true;
+        }
 
-    if (current.count >= MAX_MESSAGE_RATE) {
-      return false;
-    }
+        if (current.count >= MAX_MESSAGE_RATE) {
+          return false;
+        }
 
-    await this.state.storage.put(key, {
-      count: current.count + 1,
-      resetAt: current.resetAt
-    } satisfies RateRecord);
+        await transaction.put(key, {
+          count: current.count + 1,
+          resetAt: current.resetAt
+        } satisfies RateRecord);
 
-    return true;
+        return true;
+      }
+    );
   }
 
   /* =======================================================
@@ -1267,6 +1610,15 @@ export class ChatRoom {
     request: Request,
     url: URL
   ): Promise<Response> {
+    const origin = request.headers.get("Origin");
+
+    if (origin && origin !== url.origin) {
+      return json(
+        { error: "مبدأ اتصال معتبر نیست." },
+        403
+      );
+    }
+
     const token = getToken(request, url);
 
     const user = await this.authenticate(token);
@@ -1296,7 +1648,7 @@ export class ChatRoom {
     server.send(
       JSON.stringify({
         type: "history",
-        messages: await this.history()
+        messages: (await this.history()).slice(-MAX_MESSAGES)
       })
     );
 
@@ -1363,15 +1715,45 @@ export class ChatRoom {
       return;
     }
 
-    const messages = await this.history();
+    const result = await this.state.storage.transaction(
+      async transaction => {
+        const messages =
+          await transaction.get<Message[]>(MESSAGE_KEY) ?? [];
 
-    if (
-      !await this.validateEnvelope(
-        input.text,
-        user,
-        messages
-      )
-    ) {
+        if (
+          !await this.validateEnvelope(
+            input.text as string,
+            user,
+            messages
+          )
+        ) {
+          return { accepted: false as const };
+        }
+
+        const message: Message = {
+          id: crypto.randomUUID(),
+          senderId: user.id,
+          senderName: user.name,
+          senderRole: user.role,
+          text: input.text as string,
+          createdAt: new Date().toISOString()
+        };
+
+        messages.push(message);
+
+        await transaction.put(
+          MESSAGE_KEY,
+          messages.slice(-MAX_MESSAGES)
+        );
+
+        return {
+          accepted: true as const,
+          message
+        };
+      }
+    );
+
+    if (!result.accepted) {
       socket.send(
         JSON.stringify({
           type: "error",
@@ -1383,25 +1765,9 @@ export class ChatRoom {
       return;
     }
 
-    const message: Message = {
-      id: crypto.randomUUID(),
-      senderId: user.id,
-      senderName: user.name,
-      senderRole: user.role,
-      text: input.text,
-      createdAt: new Date().toISOString()
-    };
-
-    messages.push(message);
-
-    await this.state.storage.put(
-      MESSAGE_KEY,
-      messages.slice(-MAX_MESSAGES)
-    );
-
     await this.broadcast({
       type: "message",
-      message
+      message: result.message
     });
   }
 
@@ -1450,6 +1816,9 @@ export class ChatRoom {
         ok: true,
         service: "XVR",
         version: APP_VERSION,
+        dataVersion: DATA_VERSION,
+        storageReady: true,
+        websocketConnections: this.state.getWebSockets().length,
         time: new Date().toISOString()
       });
     }
@@ -1461,8 +1830,65 @@ export class ChatRoom {
       return json({
         application: "XVR",
         version: APP_VERSION,
-        dataVersion: DATA_VERSION
+        dataVersion: DATA_VERSION,
+        features: [
+          "central-data-sync",
+          "revision-conflicts",
+          "owner-permissions",
+          "private-player-records",
+          "websocket-session-validation",
+          "bounded-request-parsing",
+          "server-notification-center",
+          "release-manifest",
+          "audit-log",
+          "admin-overview",
+          "role-aware-notification-delivery"
+        ]
       });
+    }
+
+    if (path === "/api/release" && request.method === "GET") {
+      return this.getReleaseManifest();
+    }
+
+    if (path === "/api/release" && request.method === "POST") {
+      const user = await this.authenticate(getToken(request, url));
+      if (!user) return json({ error: "نشست معتبر نیست." }, 401);
+      return this.publishRelease(request, user);
+    }
+
+    if (path === "/api/notifications") {
+      const user = await this.authenticate(getToken(request, url));
+      if (!user) return json({ error: "نشست معتبر نیست." }, 401);
+      if (request.method === "GET") return this.listNotifications(user);
+      if (request.method === "POST") return this.createNotification(request, user);
+      return json({ error: "متد پشتیبانی نمی‌شود." }, 405);
+    }
+
+    if (path.startsWith("/api/notifications/") && request.method === "PATCH") {
+      const user = await this.authenticate(getToken(request, url));
+      if (!user) return json({ error: "نشست معتبر نیست." }, 401);
+      const id = decodeURIComponent(path.slice("/api/notifications/".length));
+      return this.markNotificationRead(id, user);
+    }
+
+    if (path.startsWith("/api/notifications/") && request.method === "DELETE") {
+      const user = await this.authenticate(getToken(request, url));
+      if (!user) return json({ error: "نشست معتبر نیست." }, 401);
+      const id = decodeURIComponent(path.slice("/api/notifications/".length));
+      return this.deleteNotification(id, user);
+    }
+
+    if (path === "/api/admin/overview" && request.method === "GET") {
+      const user = await this.authenticate(getToken(request, url));
+      if (!user) return json({ error: "نشست معتبر نیست." }, 401);
+      return this.adminOverview(user);
+    }
+
+    if (path === "/api/admin/audit" && request.method === "GET") {
+      const user = await this.authenticate(getToken(request, url));
+      if (!user) return json({ error: "نشست معتبر نیست." }, 401);
+      return this.getAuditLog(user);
     }
 
     if (
@@ -1503,9 +1929,19 @@ export class ChatRoom {
         );
       }
 
-      return json({
-        messages: await this.history()
-      });
+      const requestedLimit = Number(url.searchParams.get("limit"));
+      const limit = Number.isInteger(requestedLimit) && requestedLimit > 0
+        ? Math.min(requestedLimit, MAX_MESSAGES)
+        : MAX_MESSAGES;
+      const query = (url.searchParams.get("q") ?? "").trim().toLocaleLowerCase();
+      const after = url.searchParams.get("after") ?? "";
+      let items = await this.history();
+      if (after) {
+        const index = items.findIndex(item => item.id === after);
+        if (index >= 0) items = items.slice(index + 1);
+      }
+      if (query) items = items.filter(item => item.text.toLocaleLowerCase().includes(query) || item.senderName.toLocaleLowerCase().includes(query));
+      return json({ messages: items.slice(-limit), total: items.length });
     }
 
     if (path === "/api/data") {
