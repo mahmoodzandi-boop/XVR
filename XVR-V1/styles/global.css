@@ -1,778 +1,2988 @@
-import { useEffect, useRef, useState } from 'react'
-import type { FormEvent, KeyboardEvent } from 'react'
-import type { User, AppData, Training, Match, Tactic } from '../types'
-import { getToken } from '../services/storage'
 
-type WidgetType = 'training' | 'match' | 'tactic'
-type Envelope =
-  | { kind: 'message'; text: string; replyTo?: string; font?: string }
-  | { kind: 'edit'; targetId: string; text: string }
-  | { kind: 'reaction'; targetId: string; emoji: string }
-  | { kind: 'delete'; targetId: string }
-  | { kind: 'poll'; question: string; options: string[] }
-  | { kind: 'vote'; targetId: string; option: number }
-  | { kind: 'widget'; widgetType: WidgetType; item: Record<string, unknown> }
-  | { kind: 'shiron'; query: string; answer: string }
+/* =========================================================
+   VERJA NOIR — XVR VISUAL UPGRADE
+   Premium black & metallic gold design
+   Compatible with existing XVR components
+========================================================= */
 
-type Message = {
-  id: string
-  senderId: string
-  senderName: string
-  senderRole: string
-  text: string
-  createdAt: string
-  replyTo?: string
-  font?: string
-  payload?: Envelope
-  senderIsBot?: boolean
-}
-type ReactionMap = Record<string, Record<string, string[]>>
-type VoteMap = Record<string, Record<string, number>>
-type SocketEvent =
-  | { type: 'history'; messages: Message[] }
-  | { type: 'message'; message: Message }
-  | { type: 'data_updated'; revision: number }
-  | { type: 'error'; message: string }
-type ShironResponse = { success?: boolean; answer?: string; error?: string }
-
-const PREFIX = '\u2063XVR1:'
-const EMOJIS = ['👍', '❤️', '😂', '🔥', '⚽', '👏']
-const FONTS = ['inherit', 'Tahoma', 'Arial', 'serif', 'monospace']
-const MAX_ENVELOPE_LENGTH = 1500
-
-function pack(data: Envelope): string {
-  return PREFIX + JSON.stringify(data)
+:root {
+  --xvr-gold: #d9b45d;
+  --xvr-gold-light: #f4dda0;
+  --xvr-gold-dark: #92733b;
+  --xvr-bg: #090a0b;
+  --xvr-surface: #121416;
+  --xvr-surface-2: #191a1c;
+  --xvr-border: rgba(217,180,93,.17);
+  --xvr-text: #f2eee4;
+  --xvr-muted: #969186;
+  --xvr-green: #70c5a0;
+  --xvr-shadow: 0 18px 55px rgba(0,0,0,.32);
+  --xvr-radius: 17px;
 }
 
-function unpack(value: string): Envelope | null {
-  if (!value.startsWith(PREFIX)) return null
-  try {
-    return JSON.parse(value.slice(PREFIX.length)) as Envelope
-  } catch {
-    return null
+/* ---------- GLOBAL POLISH ---------- */
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: #78643b #0b0b0d;
+}
+
+body {
+  color: var(--xvr-text);
+  background: var(--xvr-bg);
+}
+
+::selection {
+  color: #17130b;
+  background: var(--xvr-gold);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #625332 transparent;
+}
+
+button,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+/* ---------- APP BACKGROUND ---------- */
+
+.app-shell {
+  background:
+    radial-gradient(ellipse at 82% -15%, rgba(201,164,82,.15), transparent 38%),
+    radial-gradient(ellipse at 5% 90%, rgba(47,91,67,.10), transparent 33%),
+    #090a0b;
+}
+
+.main-area {
+  position: relative;
+  min-width: 0;
+}
+
+.content-wrap {
+  position: relative;
+  animation: xvr-content-enter .45s ease both;
+}
+
+@keyframes xvr-content-enter {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-function formatDate(value: string): string {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'زمان نامشخص'
-  return date.toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' })
+/* ---------- SIDEBAR ---------- */
+
+.sidebar {
+  background: rgba(12,13,14,.94);
+  border-left-color: rgba(217,180,93,.13);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
 }
 
-function toVisibleMessage(message: Message, payload: Envelope | null): Message | null {
-  if (!payload) return message
-  switch (payload.kind) {
-    case 'message':
-      return { ...message, text: payload.text, replyTo: payload.replyTo, font: payload.font, payload }
-    case 'shiron':
-      return { ...message, senderName: 'شیرون', senderRole: 'bot', senderIsBot: true, text: payload.answer, payload }
-    case 'poll':
-      return { ...message, text: payload.question, payload }
-    case 'widget':
-      return { ...message, text: String(payload.item.title ?? payload.item.name ?? 'محتوای باشگاه'), payload }
-    default:
-      return null
+.brand {
+  border-bottom-color: var(--xvr-border);
+}
+
+.brand-mark {
+  box-shadow:
+    0 0 22px rgba(217,180,93,.09),
+    inset 0 0 15px rgba(217,180,93,.07);
+}
+
+.nav-item {
+  border: 1px solid transparent;
+  transition:
+    background .22s ease,
+    color .22s ease,
+    border-color .22s ease,
+    transform .22s ease;
+}
+
+.nav-item:hover {
+  background: rgba(217,180,93,.065);
+  border-color: rgba(217,180,93,.10);
+  transform: translateX(-2px);
+}
+
+.nav-item.active {
+  background:
+    linear-gradient(100deg, rgba(217,180,93,.035), rgba(217,180,93,.15));
+  border-color: rgba(217,180,93,.28);
+  box-shadow: inset 0 0 20px rgba(217,180,93,.025);
+}
+
+.user-mini {
+  border-top-color: var(--xvr-border);
+}
+
+/* ---------- TOPBAR ---------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  border-bottom-color: rgba(217,180,93,.13);
+  background: rgba(11,12,13,.83);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.online-dot {
+  animation: xvr-online-pulse 2.5s ease-in-out infinite;
+}
+
+@keyframes xvr-online-pulse {
+  0%,100% { box-shadow: 0 0 5px #70c5a0; }
+  50% { box-shadow: 0 0 13px #70c5a0, 0 0 23px rgba(112,197,160,.25); }
+}
+
+/* ---------- HERO ---------- */
+
+.dashboard .hero {
+  isolation: isolate;
+  border-color: rgba(217,180,93,.28);
+  background:
+    radial-gradient(ellipse at 80% 50%, rgba(217,180,93,.12), transparent 42%),
+    linear-gradient(120deg, #151512, #211d14 55%, #111312);
+  box-shadow:
+    0 22px 65px rgba(0,0,0,.24),
+    inset 0 1px rgba(255,255,255,.035);
+}
+
+.dashboard .hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -50% auto -50% -35%;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgba(255,231,173,.09), transparent);
+  transform: rotate(20deg);
+  animation: xvr-hero-light 11s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes xvr-hero-light {
+  0%,65%,100% { transform: translateX(0) rotate(20deg); opacity: 0; }
+  75% { opacity: 1; }
+  90% { transform: translateX(420%) rotate(20deg); opacity: 0; }
+}
+
+.hero-crest {
+  filter: drop-shadow(0 0 24px rgba(217,180,93,.18));
+}
+
+.hero-crest .crest-shield {
+  text-shadow: 0 0 20px rgba(217,180,93,.2);
+}
+
+/* ---------- PREMIUM STAT CARDS ---------- */
+
+.xvr-stat-card {
+  --stat-accent: #d9b45d;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  overflow: hidden;
+  padding: 21px;
+  border: 1px solid rgba(217,180,93,.18);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(217,180,93,.09), transparent 42%),
+    linear-gradient(145deg, #1b1b1a, #111214 75%);
+  box-shadow:
+    0 12px 30px rgba(0,0,0,.20),
+    inset 0 1px rgba(255,255,255,.035);
+  opacity: 0;
+  transform: translateY(13px);
+  transition:
+    opacity .45s ease,
+    transform .3s ease,
+    border-color .3s ease,
+    box-shadow .3s ease;
+}
+
+.xvr-stat-card.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.xvr-stat-card:hover {
+  transform: translateY(-5px);
+  border-color: color-mix(in srgb, var(--stat-accent) 48%, transparent);
+  box-shadow:
+    0 19px 42px rgba(0,0,0,.3),
+    0 0 25px color-mix(in srgb, var(--stat-accent) 10%, transparent);
+}
+
+.xvr-stat-card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 170px;
+  height: 170px;
+  top: -105px;
+  right: -80px;
+  border-radius: 50%;
+  background: var(--stat-accent);
+  opacity: .15;
+  filter: blur(55px);
+  pointer-events: none;
+}
+
+.xvr-stat-top,
+.xvr-stat-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.xvr-stat-label {
+  color: #bcb7aa;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.xvr-stat-icon {
+  width: 43px;
+  height: 43px;
+  flex: 0 0 43px;
+  display: grid;
+  place-items: center;
+  color: var(--stat-accent);
+  border: 1px solid color-mix(in srgb, var(--stat-accent) 30%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--stat-accent) 9%, transparent);
+  transition: transform .3s ease;
+}
+
+.xvr-stat-card:hover .xvr-stat-icon {
+  transform: rotate(-7deg) scale(1.08);
+}
+
+.xvr-stat-value {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0 13px;
+}
+
+.xvr-stat-value strong {
+  color: #fff7e7;
+  font-size: clamp(25px,3vw,35px);
+  font-weight: 900;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.xvr-stat-decoration {
+  width: 29px;
+  height: 3px;
+  border-radius: 5px;
+  background: var(--stat-accent);
+  box-shadow: 0 0 12px var(--stat-accent);
+}
+
+.xvr-stat-bottom {
+  flex-wrap: wrap;
+}
+
+.xvr-stat-bottom small {
+  color: #898477;
+  font-size: 10px;
+}
+
+.xvr-stat-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.trend-up { color: #70c5a0; }
+.trend-down { color: #e58b83; }
+.trend-neutral { color: #aaa394; }
+
+.xvr-stat-watermark {
+  position: absolute;
+  z-index: -1;
+  left: 10px;
+  bottom: -22px;
+  color: var(--stat-accent);
+  opacity: .045;
+  transform: rotate(-14deg);
+  pointer-events: none;
+}
+
+.accent-gold { --stat-accent: #d9b45d; }
+.accent-green { --stat-accent: #70c5a0; }
+.accent-blue { --stat-accent: #76aee5; }
+.accent-red { --stat-accent: #e58b83; }
+
+/* ---------- LEGACY STAT CARD COMPATIBILITY ---------- */
+
+.stat-card {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(217,180,93,.15);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(217,180,93,.075), transparent 42%),
+    linear-gradient(145deg,#191918,#111214);
+  box-shadow: 0 10px 28px rgba(0,0,0,.16);
+  transition: .28s ease;
+}
+
+.stat-card:hover {
+  border-color: rgba(217,180,93,.38);
+  box-shadow: 0 16px 35px rgba(0,0,0,.25);
+}
+
+.stat-card strong {
+  color: #f4dfaa;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- PANELS AND CONTENT CARDS ---------- */
+
+.panel,
+.settings-card,
+.announcement,
+.video-card,
+.tactic-control-card,
+.tactics-canvas-panel {
+  border-color: rgba(217,180,93,.13);
+  box-shadow: 0 10px 28px rgba(0,0,0,.13);
+  transition:
+    border-color .25s ease,
+    box-shadow .25s ease,
+    transform .25s ease;
+}
+
+.panel:hover,
+.announcement:hover,
+.video-card:hover {
+  border-color: rgba(217,180,93,.30);
+  box-shadow: 0 17px 38px rgba(0,0,0,.23);
+}
+
+.panel-heading h3,
+.settings-card h3 {
+  color: #f0e5cc;
+}
+
+.schedule-row,
+.notice-row {
+  border-bottom-color: rgba(255,255,255,.065);
+}
+
+.date-tile {
+  background: rgba(217,180,93,.045);
+  border-color: rgba(217,180,93,.30);
+}
+
+.notice-mark {
+  text-shadow: 0 0 12px rgba(217,180,93,.35);
+}
+
+/* ---------- BUTTONS ---------- */
+
+.btn {
+  position: relative;
+  overflow: hidden;
+  transition: .22s ease;
+}
+
+.btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent, rgba(255,255,255,.12), transparent);
+  transform: translateX(120%);
+  transition: transform .55s ease;
+  pointer-events: none;
+}
+
+.btn:hover::after {
+  transform: translateX(-120%);
+}
+
+.btn.primary {
+  background: linear-gradient(130deg,#f0d38c,#bd984b 55%,#a37e37);
+  border-color: #e0bd70;
+  box-shadow: 0 7px 22px rgba(190,151,70,.14);
+}
+
+.btn.primary:hover {
+  box-shadow: 0 10px 30px rgba(190,151,70,.25);
+}
+
+.icon-btn {
+  transition: .2s ease;
+}
+
+.icon-btn:hover {
+  background: rgba(217,180,93,.11);
+  border-color: rgba(217,180,93,.42);
+}
+
+/* ---------- FORMS ---------- */
+
+.field input,
+.field select,
+.field textarea,
+.search-box,
+.chat-compose input {
+  border-color: rgba(217,180,93,.17);
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus,
+.search-box:focus-within,
+.chat-compose input:focus {
+  border-color: rgba(217,180,93,.65);
+  box-shadow: 0 0 0 3px rgba(217,180,93,.09);
+  background: #131411;
+}
+
+.field input::placeholder,
+.field textarea::placeholder {
+  color: #69665e;
+}
+
+.field label,
+.field span {
+  line-height: 1.8;
+}
+
+/* ---------- PREMIUM MODAL ---------- */
+
+.xvr-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(201,164,82,.12), transparent 55%),
+    rgba(3,4,5,.84);
+  backdrop-filter: blur(13px);
+  -webkit-backdrop-filter: blur(13px);
+  animation: xvr-modal-backdrop-in .25s ease both;
+}
+
+.xvr-modal {
+  --modal-gold: #d9b45d;
+  position: relative;
+  isolation: isolate;
+  width: min(100%,560px);
+  max-height: min(88vh,850px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #f5f0e5;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(217,180,93,.09), transparent 40%),
+    linear-gradient(145deg,#1c1b18,#101113 65%);
+  border: 1px solid rgba(217,180,93,.36);
+  border-radius: 22px;
+  box-shadow:
+    0 35px 100px rgba(0,0,0,.68),
+    0 0 45px rgba(217,180,93,.08),
+    inset 0 1px rgba(255,255,255,.07);
+  animation: xvr-modal-enter .38s cubic-bezier(.2,.8,.2,1) both;
+}
+
+.xvr-modal-small { max-width: 390px; }
+.xvr-modal-medium { max-width: 560px; }
+.xvr-modal-large { max-width: 850px; }
+
+.xvr-modal-glow {
+  position: absolute;
+  z-index: -1;
+  width: 260px;
+  height: 260px;
+  top: -170px;
+  right: -80px;
+  border-radius: 50%;
+  background: rgba(217,180,93,.20);
+  filter: blur(65px);
+  pointer-events: none;
+}
+
+.xvr-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 23px 25px 19px;
+}
+
+.xvr-modal-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.xvr-modal-symbol {
+  width: 45px;
+  height: 45px;
+  flex: 0 0 45px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: #f0cc78;
+  font-size: 25px;
+  background: linear-gradient(145deg,#39301e,#17150f);
+  border: 1px solid rgba(217,180,93,.38);
+  box-shadow: inset 0 1px 8px rgba(255,220,150,.08);
+}
+
+.xvr-modal-eyebrow {
+  display: block;
+  margin-bottom: 5px;
+  color: #b89a5b;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.xvr-modal-header h3 {
+  margin: 0;
+  color: #fff8e9;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.6;
+}
+
+.xvr-modal-close {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #b8b2a5;
+  background: rgba(255,255,255,.045);
+  border: 1px solid rgba(255,255,255,.08);
+  cursor: pointer;
+  transition: .22s ease;
+}
+
+.xvr-modal-close:hover {
+  color: #fff;
+  background: rgba(190,65,65,.18);
+  border-color: rgba(230,100,100,.35);
+  transform: rotate(90deg);
+}
+
+.xvr-modal-divider {
+  height: 1px;
+  margin: 0 25px;
+  background: linear-gradient(90deg,transparent,rgba(217,180,93,.42),transparent);
+}
+
+.xvr-modal-divider span {
+  display: block;
+  width: 48px;
+  height: 2px;
+  margin: -1px auto 0;
+  background: var(--modal-gold);
+  box-shadow: 0 0 12px rgba(217,180,93,.7);
+}
+
+.xvr-modal-body {
+  position: relative;
+  padding: 24px 25px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #78643b transparent;
+}
+
+.xvr-modal-body::-webkit-scrollbar { width: 5px; }
+.xvr-modal-body::-webkit-scrollbar-thumb {
+  background: #78643b;
+  border-radius: 10px;
+}
+
+.xvr-modal-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 25px;
+  border-top: 1px solid rgba(255,255,255,.055);
+  background: rgba(0,0,0,.18);
+}
+
+.xvr-modal-footer > span:first-child {
+  color: #d9b45d;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.xvr-modal-footer i {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin: 0 4px 2px;
+  border-radius: 50%;
+  background: #d9b45d;
+}
+
+.xvr-modal-footer-mark {
+  color: #77736a;
+  font-size: 8px;
+  letter-spacing: 1.5px;
+}
+
+@keyframes xvr-modal-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes xvr-modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
-function replayHistory(messages: Message[]) {
-  const visible: Message[] = []
-  const reactions: ReactionMap = {}
-  const votes: VoteMap = {}
+/* ---------- TABLES ---------- */
 
-  for (const message of messages) {
-    const payload = unpack(message.text)
-
-    if (payload?.kind === 'delete') {
-      const index = visible.findIndex(item => item.id === payload.targetId)
-      if (index >= 0) visible.splice(index, 1)
-      delete reactions[payload.targetId]
-      delete votes[payload.targetId]
-      continue
-    }
-
-    if (payload?.kind === 'edit') {
-      const target = visible.find(item => item.id === payload.targetId)
-      if (target && target.senderId === message.senderId && !target.senderIsBot) {
-        target.text = payload.text
-        target.payload = { kind: 'message', text: payload.text, font: target.font }
-      }
-      continue
-    }
-
-    if (payload?.kind === 'reaction') {
-      const target = reactions[payload.targetId] ??= {}
-      const users = target[payload.emoji] ??= []
-      target[payload.emoji] = users.includes(message.senderId)
-        ? users.filter(id => id !== message.senderId)
-        : [...users, message.senderId]
-      continue
-    }
-
-    if (payload?.kind === 'vote') {
-      const target = votes[payload.targetId] ??= {}
-      target[message.senderId] = payload.option
-      continue
-    }
-
-    const item = toVisibleMessage(message, payload)
-    if (item && !visible.some(existing => existing.id === item.id)) visible.push(item)
-  }
-
-  return { items: visible, reactions, votes }
+.table-wrap {
+  border-color: rgba(217,180,93,.15);
+  background: #111315;
+  box-shadow: 0 12px 30px rgba(0,0,0,.15);
 }
 
-function widgetHeading(type: WidgetType): string {
-  if (type === 'training') return 'برنامه تمرین'
-  if (type === 'match') return 'اطلاعات مسابقه'
-  return 'تاکتیک تیم'
+th {
+  color: #d7bd81;
+  background: linear-gradient(90deg,#1c1b18,#211e17);
 }
 
-function widgetSummary(type: WidgetType, item: Record<string, unknown>): string[] {
-  if (type === 'training') {
-    return [
-      `تاریخ: ${String(item.date ?? 'ثبت نشده')}`,
-      `ساعت: ${String(item.time ?? 'ثبت نشده')}`,
-      `مکان: ${String(item.location ?? 'ثبت نشده')}`,
-      ...(item.notes ? [String(item.notes)] : [])
-    ]
-  }
-  if (type === 'match') {
-    const score = item.ourScore !== null && item.ourScore !== undefined
-      ? `نتیجه: ${String(item.ourScore)} - ${String(item.theirScore ?? '؟')}`
-      : 'نتیجه: هنوز ثبت نشده'
-    return [
-      `حریف: ${String(item.opponent ?? 'ثبت نشده')}`,
-      `تاریخ: ${String(item.date ?? 'ثبت نشده')}`,
-      `مکان: ${String(item.venue ?? 'ثبت نشده')}`,
-      score
-    ]
-  }
-  return [
-    `آرایش: ${String(item.formation ?? 'ثبت نشده')}`,
-    ...(item.description ? [String(item.description)] : [])
-  ]
+td {
+  border-top-color: rgba(255,255,255,.055);
 }
 
-export default function Messenger({ user, data }: { user: User; data: AppData }) {
-  const [items, setItems] = useState<Message[]>([])
-  const [text, setText] = useState('')
-  const [status, setStatus] = useState('در حال اتصال...')
-  const [connected, setConnected] = useState(false)
-  const [search, setSearch] = useState('')
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [reply, setReply] = useState<Message | null>(null)
-  const [editing, setEditing] = useState<Message | null>(null)
-  const [reactions, setReactions] = useState<ReactionMap>({})
-  const [unread, setUnread] = useState(0)
-  const [showEmoji, setShowEmoji] = useState(false)
-  const [showPoll, setShowPoll] = useState(false)
-  const [pollQuestion, setPollQuestion] = useState('')
-  const [pollOptions, setPollOptions] = useState(['', ''])
-  const [font, setFont] = useState('inherit')
-  const [glow, setGlow] = useState(true)
-  const [pollVotes, setPollVotes] = useState<VoteMap>({})
-  const [notifications, setNotifications] = useState(false)
-  const [showTools, setShowTools] = useState(false)
-  const [shironBusy, setShironBusy] = useState(false)
-  const [shironStatus, setShironStatus] = useState('')
-
-  const ws = useRef<WebSocket | null>(null)
-  const end = useRef<HTMLDivElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const retryCount = useRef(0)
-  const active = useRef(false)
-  const autoScroll = useRef(true)
-  const notificationsRef = useRef(false)
-
-  useEffect(() => {
-    notificationsRef.current = notifications
-  }, [notifications])
-
-  function setHistory(messages: Message[]) {
-    const result = replayHistory(messages)
-    setItems(result.items)
-    setReactions(result.reactions)
-    setPollVotes(result.votes)
-  }
-
-  function applyIncoming(message: Message, countUnread = true) {
-    const payload = unpack(message.text)
-
-    if (payload?.kind === 'delete') {
-      setItems(old => old.filter(item => item.id !== payload.targetId))
-      setReactions(old => {
-        const next = { ...old }
-        delete next[payload.targetId]
-        return next
-      })
-      setPollVotes(old => {
-        const next = { ...old }
-        delete next[payload.targetId]
-        return next
-      })
-      return
-    }
-
-    if (payload?.kind === 'edit') {
-      setItems(old => old.map(item =>
-        item.id === payload.targetId && item.senderId === message.senderId && !item.senderIsBot
-          ? { ...item, text: payload.text, payload: { kind: 'message', text: payload.text } }
-          : item
-      ))
-      return
-    }
-
-    if (payload?.kind === 'reaction') {
-      setReactions(old => {
-        const next = { ...old }
-        const target = { ...(next[payload.targetId] || {}) }
-        const users = [...(target[payload.emoji] || [])]
-        target[payload.emoji] = users.includes(message.senderId)
-          ? users.filter(id => id !== message.senderId)
-          : [...users, message.senderId]
-        next[payload.targetId] = target
-        return next
-      })
-      return
-    }
-
-    if (payload?.kind === 'vote') {
-      setPollVotes(old => ({
-        ...old,
-        [payload.targetId]: {
-          ...(old[payload.targetId] || {}),
-          [message.senderId]: payload.option
-        }
-      }))
-      return
-    }
-
-    const visible = toVisibleMessage(message, payload)
-    if (!visible) return
-
-    setItems(old => old.some(item => item.id === visible.id) ? old : [...old, visible])
-
-    if (countUnread && visible.senderId !== user.id) {
-      if (
-        notificationsRef.current &&
-        typeof window !== 'undefined' &&
-        'Notification' in window &&
-        Notification.permission === 'granted' &&
-        document.hidden
-      ) {
-        try {
-          new Notification(`پیام جدید از ${visible.senderName}`, {
-            body: visible.text.slice(0, 120),
-            icon: '/icon.svg'
-          })
-        } catch {
-          // Permission can change while the app is open.
-        }
-      }
-
-      if (autoScroll.current) {
-        requestAnimationFrame(() => end.current?.scrollIntoView({ behavior: 'smooth' }))
-      } else {
-        setUnread(value => value + 1)
-      }
-    }
-  }
-
-  useEffect(() => {
-    active.current = true
-    retryCount.current = 0
-    const token = getToken()
-
-    if (!token) {
-      setStatus('نشست کاربری معتبر نیست')
-      setConnected(false)
-      return () => { active.current = false }
-    }
-
-    function connect() {
-      if (!active.current) return
-      setStatus(retryCount.current ? 'در حال اتصال مجدد...' : 'در حال اتصال...')
-
-      const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
-      const socket = new WebSocket(
-        `${scheme}://${location.host}/ws?token=${encodeURIComponent(token)}`
-      )
-      ws.current = socket
-
-      socket.onopen = () => {
-        if (!active.current || ws.current !== socket) return
-        retryCount.current = 0
-        setConnected(true)
-        setStatus('متصل · گفتگوی زنده تیم')
-      }
-
-      socket.onmessage = event => {
-        if (!active.current || ws.current !== socket) return
-        try {
-          const incoming = JSON.parse(String(event.data)) as SocketEvent
-          if (incoming.type === 'history' && Array.isArray(incoming.messages)) {
-            setHistory(incoming.messages)
-            return
-          }
-          if (incoming.type === 'message' && incoming.message?.id) {
-            applyIncoming(incoming.message)
-            return
-          }
-          if (incoming.type === 'error') setStatus(incoming.message || 'خطای پیام‌رسان')
-        } catch {
-          setStatus('خطا در دریافت پیام')
-        }
-      }
-
-      socket.onclose = () => {
-        if (!active.current || ws.current !== socket) return
-        ws.current = null
-        setConnected(false)
-        retryCount.current += 1
-        setStatus('ارتباط قطع شد · تلاش مجدد...')
-        const delay = Math.min(1000 * Math.pow(2, Math.min(retryCount.current - 1, 5)), 30000)
-        retryTimer.current = setTimeout(connect, delay)
-      }
-
-      socket.onerror = () => {
-        if (active.current && ws.current === socket) setStatus('مشکل در اتصال؛ تلاش مجدد انجام می‌شود.')
-      }
-    }
-
-    connect()
-    return () => {
-      active.current = false
-      if (retryTimer.current) {
-        clearTimeout(retryTimer.current)
-        retryTimer.current = null
-      }
-      const socket = ws.current
-      ws.current = null
-      if (socket) {
-        socket.onclose = null
-        socket.close()
-      }
-      setConnected(false)
-    }
-  }, [user.id])
-
-  useEffect(() => {
-    if (autoScroll.current) end.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [items])
-
-  function sendEnvelope(payload: Envelope): boolean {
-    const socket = ws.current
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-      setStatus('برای ارسال پیام، منتظر اتصال مجدد بمانید.')
-      return false
-    }
-
-    const packed = pack(payload)
-    if (packed.length > MAX_ENVELOPE_LENGTH) {
-      setStatus('محتوای ارسالی بیش از حد طولانی است.')
-      return false
-    }
-
-    try {
-      socket.send(JSON.stringify({ type: 'message', text: packed }))
-      return true
-    } catch {
-      setStatus('ارسال پیام انجام نشد؛ اتصال را بررسی کنید.')
-      return false
-    }
-  }
-
-  async function askShiron(question: string) {
-    const token = getToken()
-    if (!token) {
-      setShironStatus('نشست کاربری معتبر نیست.')
-      return
-    }
-
-    setShironBusy(true)
-    setShironStatus('شیرون در حال پاسخ‌گویی است...')
-    try {
-      const response = await fetch(`/api/shiron/chat?token=${encodeURIComponent(token)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: question })
-      })
-      const result = await response.json() as ShironResponse
-      if (!response.ok || !result.success || !result.answer?.trim()) {
-        throw new Error(result.error || 'پاسخی از شیرون دریافت نشد.')
-      }
-
-      const sent = sendEnvelope({
-        kind: 'shiron',
-        query: question.slice(0, 300),
-        answer: result.answer.trim().slice(0, 1100)
-      })
-      setShironStatus(sent
-        ? 'پاسخ شیرون در گفتگوی تیم منتشر شد.'
-        : 'پاسخ آماده شد، اما اتصال پیام‌رسان قطع است.')
-    } catch (error) {
-      setShironStatus(error instanceof Error ? error.message : 'ارتباط با شیرون برقرار نشد.')
-    } finally {
-      setShironBusy(false)
-    }
-  }
-
-  function send(event?: FormEvent) {
-    event?.preventDefault()
-    const value = text.trim()
-    if (!value) return
-
-    if (!sendEnvelope({ kind: 'message', text: value, replyTo: reply?.id, font })) return
-
-    if (/@?شیرون/i.test(value)) {
-      const question = value.replace(/@?شیرون/gi, '').replace(/[،,:：]/g, ' ').trim()
-        || 'درباره باشگاه ورجا چه می‌دانی؟'
-      void askShiron(question)
-    }
-
-    setText('')
-    setReply(null)
-    setShowEmoji(false)
-  }
-
-  function handleKey(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault()
-      send()
-    }
-  }
-
-  function startEdit(message: Message) {
-    if (message.senderId !== user.id || message.senderIsBot) return
-    setEditing(message)
-    setReply(null)
-    setText(message.text)
-    setFont(message.font || 'inherit')
-  }
-
-  function saveEdit() {
-    if (!editing || !text.trim() || editing.senderId !== user.id) return
-    if (sendEnvelope({ kind: 'edit', targetId: editing.id, text: text.trim() })) {
-      setEditing(null)
-      setText('')
-      setFont('inherit')
-    }
-  }
-
-  function cancelEdit() {
-    setEditing(null)
-    setText('')
-    setFont('inherit')
-  }
-
-  function toggleReaction(message: Message, emoji: string) {
-    sendEnvelope({ kind: 'reaction', targetId: message.id, emoji })
-  }
-
-  function deleteMessage(message: Message) {
-    const allowed = message.senderId === user.id || user.isOwner === true || user.role === 'admin' || user.role === 'coach'
-    if (!allowed || !window.confirm(`پیام ${message.senderName} حذف شود؟`)) return
-    sendEnvelope({ kind: 'delete', targetId: message.id })
-  }
-
-  async function copyMessage(message: Message) {
-    const payload = message.payload ?? unpack(message.text)
-    const content = payload?.kind === 'poll'
-      ? `${payload.question}\n${payload.options.map((option, index) => `${index + 1}. ${option}`).join('\n')}`
-      : payload?.kind === 'widget'
-        ? `${widgetHeading(payload.widgetType)}\n${message.text}\n${widgetSummary(payload.widgetType, payload.item).join('\n')}`
-        : message.text
-    try {
-      await navigator.clipboard.writeText(content)
-      setStatus('متن پیام کپی شد')
-    } catch {
-      setStatus('امکان کپی خودکار وجود ندارد')
-    }
-  }
-
-  function goToLatest() {
-    autoScroll.current = true
-    setUnread(0)
-    end.current?.scrollIntoView({ behavior: 'smooth' })
-  }
-
-  function handleScroll() {
-    const element = list.current
-    if (!element) return
-    const distance = element.scrollHeight - element.scrollTop - element.clientHeight
-    autoScroll.current = distance < 100
-    if (autoScroll.current) setUnread(0)
-  }
-
-  function createPoll(event: FormEvent) {
-    event.preventDefault()
-    const question = pollQuestion.trim()
-    const options = pollOptions.map(option => option.trim()).filter(Boolean)
-    if (!question || options.length < 2) {
-      setStatus('برای نظرسنجی، سؤال و دست‌کم دو گزینه لازم است.')
-      return
-    }
-    if (sendEnvelope({ kind: 'poll', question, options: options.slice(0, 6) })) {
-      setPollQuestion('')
-      setPollOptions(['', ''])
-      setShowPoll(false)
-      setShowTools(false)
-    }
-  }
-
-  function vote(poll: Message, option: number) {
-    const payload = poll.payload ?? unpack(poll.text)
-    if (payload?.kind !== 'poll' || option < 0 || option >= payload.options.length) return
-    sendEnvelope({ kind: 'vote', targetId: poll.id, option })
-  }
-
-  function shareWidget(type: WidgetType) {
-    let item: Record<string, unknown> | null = null
-    if (type === 'training') {
-      const today = new Date().toISOString().slice(0, 10)
-      const training = [...data.trainings]
-        .filter((entry: Training) => !entry.cancelled && entry.date >= today)
-        .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))[0]
-      if (training) {
-        item = {
-          title: training.title, date: training.date, time: training.time,
-          location: training.location, notes: training.notes?.slice(0, 220)
-        }
-      }
-    } else if (type === 'match') {
-      const today = new Date().toISOString().slice(0, 10)
-      const match: Match | undefined = [...data.matches]
-        .filter(entry => entry.date >= today && entry.status !== 'لغوشده')
-        .sort((a, b) => a.date.localeCompare(b.date))[0]
-      if (match) {
-        item = {
-          title: `مسابقه با ${match.opponent}`, opponent: match.opponent,
-          date: match.date, venue: match.venue, competition: match.competition,
-          ourScore: match.ourScore, theirScore: match.theirScore
-        }
-      }
-    } else {
-      const tactic: Tactic | undefined = data.tactics[data.tactics.length - 1]
-      if (tactic) {
-        item = {
-          title: tactic.name, name: tactic.name, formation: tactic.formation,
-          description: tactic.description?.slice(0, 240)
-        }
-      }
-    }
-
-    if (!item) {
-      setStatus(`موردی برای اشتراک ${widgetHeading(type)} ثبت نشده است.`)
-      return
-    }
-    if (sendEnvelope({ kind: 'widget', widgetType: type, item })) setShowTools(false)
-  }
-
-  async function toggleNotifications() {
-    if (notifications) {
-      setNotifications(false)
-      return
-    }
-    if (!('Notification' in window)) {
-      setStatus('مرورگر این دستگاه از اعلان‌ها پشتیبانی نمی‌کند.')
-      return
-    }
-    try {
-      const permission = Notification.permission === 'default'
-        ? await Notification.requestPermission()
-        : Notification.permission
-      if (permission === 'granted') {
-        setNotifications(true)
-        setStatus('اعلان پیام‌های جدید فعال شد.')
-      } else {
-        setStatus('اجازه اعلان در تنظیمات مرورگر داده نشده است.')
-      }
-    } catch {
-      setStatus('فعال‌سازی اعلان‌ها ممکن نشد.')
-    }
-  }
-
-  const filteredItems = items.filter(message => {
-    const query = search.trim().toLocaleLowerCase()
-    return !query || message.text.toLocaleLowerCase().includes(query)
-      || message.senderName.toLocaleLowerCase().includes(query)
-  })
-  const messageById = (id?: string) => items.find(item => item.id === id)
-
-  return (
-    <div className={`messenger-shell xvr-advanced ${glow ? 'xvr-messenger-glow' : ''}`}>
-      <div className="messenger-top">
-        <div className="messenger-avatar">V</div>
-        <div className="messenger-heading">
-          <b>گفتگوی عمومی ورجا</b>
-          <small>{items.length} پیام · {status}</small>
-        </div>
-        <i className={connected ? 'online-dot' : 'offline-dot'} title={connected ? 'متصل' : 'قطع ارتباط'} />
-        <button type="button" className="xvr-tool" onClick={() => setSearchOpen(value => !value)} title="جست‌وجوی پیام">🔎</button>
-        <button type="button" className="xvr-tool" onClick={() => setGlow(value => !value)} title="تغییر جلوه">✨</button>
-        <button type="button" className="xvr-tool" onClick={() => void toggleNotifications()} title="اعلان‌ها">{notifications ? '🔔' : '🔕'}</button>
-      </div>
-
-      {searchOpen && (
-        <div className="xvr-search">
-          <input value={search} onChange={event => setSearch(event.target.value)} placeholder="جست‌وجو در پیام‌ها و نام بازیکنان..." />
-          <button type="button" onClick={() => { setSearch(''); setSearchOpen(false) }}>✕</button>
-        </div>
-      )}
-
-      {shironStatus && (
-        <div className="xvr-compose-context" role="status">
-          <div><b>{shironBusy ? 'شیرون' : 'وضعیت شیرون'}</b><small>{shironStatus}</small></div>
-          <button type="button" onClick={() => setShironStatus('')}>✕</button>
-        </div>
-      )}
-
-      <div className="message-list" ref={list} onScroll={handleScroll}>
-        {filteredItems.map(message => {
-          const payload = message.payload ?? unpack(message.text)
-          const own = message.senderId === user.id && !message.senderIsBot
-          const canDelete = message.senderId === user.id || user.isOwner === true || user.role === 'admin' || user.role === 'coach'
-          const replyMessage = messageById(message.replyTo)
-          const messageReactions = reactions[message.id] || {}
-          const isPoll = payload?.kind === 'poll'
-          const isWidget = payload?.kind === 'widget'
-          const currentVote = pollVotes[message.id]?.[user.id]
-          const totalVotes = Object.keys(pollVotes[message.id] || {}).length
-
-          return (
-            <article className={`message-bubble ${own ? 'mine' : ''} ${message.senderIsBot ? 'shiron-message' : ''}`} key={message.id}>
-              <div className="xvr-message-author">
-                <b>{message.senderName}</b>
-                {own && <span>شما</span>}
-                {message.senderIsBot && <span>دستیار هوشمند</span>}
-              </div>
-
-              {replyMessage && (
-                <div className="xvr-reply-preview"><b>{replyMessage.senderName}</b><span>{replyMessage.text}</span></div>
-              )}
-
-              {isPoll && payload.kind === 'poll' ? (
-                <div className="xvr-poll-card">
-                  <b>📊 نظرسنجی</b>
-                  <p>{payload.question}</p>
-                  <div className="xvr-poll-options">
-                    {payload.options.map((option, index) => {
-                      const count = Object.values(pollVotes[message.id] || {}).filter(value => value === index).length
-                      const percentage = totalVotes ? Math.round(count / totalVotes * 100) : 0
-                      return (
-                        <button type="button" key={`${message.id}-${index}`} className={currentVote === index ? 'selected' : ''} onClick={() => vote(message, index)} disabled={!connected}>
-                          <span>{option}</span>
-                          <span>{count.toLocaleString('fa-IR')} · {percentage.toLocaleString('fa-IR')}٪</span>
-                          <i style={{ width: `${percentage}%` }} />
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <small>{totalVotes.toLocaleString('fa-IR')} رأی · برای تغییر رأی گزینه دیگری را انتخاب کنید.</small>
-                </div>
-              ) : isWidget && payload.kind === 'widget' ? (
-                <div className="xvr-shared-widget">
-                  <b>{widgetHeading(payload.widgetType)}</b>
-                  <strong>{String(payload.item.title ?? payload.item.name ?? message.text)}</strong>
-                  {widgetSummary(payload.widgetType, payload.item).map((line, index) => <span key={`${message.id}-widget-${index}`}>{line}</span>)}
-                </div>
-              ) : (
-                <p style={{ fontFamily: message.font && message.font !== 'inherit' ? message.font : undefined }}>{message.text}</p>
-              )}
-
-              <div className="xvr-message-footer"><time>{formatDate(message.createdAt)}</time>{own && <span className="xvr-edited">پیام شما</span>}</div>
-
-              <div className="xvr-message-actions">
-                <button type="button" onClick={() => { setReply(message); setEditing(null); setText('') }}>↩ پاسخ</button>
-                <button type="button" onClick={() => void copyMessage(message)}>کپی</button>
-                {own && !isPoll && !isWidget && !message.senderIsBot && <button type="button" onClick={() => startEdit(message)}>ویرایش</button>}
-                {canDelete && <button type="button" onClick={() => deleteMessage(message)}>حذف</button>}
-                <div className="xvr-reaction-picker">
-                  {EMOJIS.map(emoji => <button type="button" key={emoji} title={`واکنش ${emoji}`} onClick={() => toggleReaction(message, emoji)}>{emoji}</button>)}
-                </div>
-              </div>
-
-              {Object.entries(messageReactions).some(([, users]) => users.length > 0) && (
-                <div className="xvr-reactions">
-                  {Object.entries(messageReactions).map(([emoji, users]) => users.length > 0 ? (
-                    <button type="button" key={emoji} className={users.includes(user.id) ? 'selected' : ''} onClick={() => toggleReaction(message, emoji)}>
-                      {emoji} {users.length.toLocaleString('fa-IR')}
-                    </button>
-                  ) : null)}
-                </div>
-              )}
-            </article>
-          )
-        })}
-
-        {!filteredItems.length && <div className="empty">{search ? 'پیامی با این عبارت پیدا نشد.' : 'هنوز پیامی ارسال نشده؛ اولین پیام را شما شروع کنید.'}</div>}
-        <div ref={end} />
-      </div>
-
-      {unread > 0 && <button type="button" className="xvr-unread" onClick={goToLatest}>{unread.toLocaleString('fa-IR')} پیام جدید ↓</button>}
-
-      {showTools && (
-        <div className="xvr-compose-emojis xvr-messenger-tools">
-          <button type="button" onClick={() => { setShowPoll(value => !value); setShowEmoji(false) }}>📊 ساخت نظرسنجی</button>
-          <button type="button" onClick={() => shareWidget('training')}>اشتراک تمرین بعدی</button>
-          <button type="button" onClick={() => shareWidget('match')}>اشتراک مسابقه</button>
-          <button type="button" onClick={() => shareWidget('tactic')}>اشتراک آخرین تاکتیک</button>
-        </div>
-      )}
-
-      {showPoll && (
-        <form className="xvr-compose-context xvr-poll-builder" onSubmit={createPoll}>
-          <div className="xvr-poll-builder-fields">
-            <b>ساخت نظرسنجی تیمی</b>
-            <input value={pollQuestion} onChange={event => setPollQuestion(event.target.value)} maxLength={200} placeholder="سؤال نظرسنجی..." />
-            {pollOptions.map((option, index) => (
-              <div className="xvr-poll-option-input" key={index}>
-                <input value={option} onChange={event => setPollOptions(old => old.map((item, i) => i === index ? event.target.value : item))} maxLength={80} placeholder={`گزینه ${index + 1}`} />
-                {pollOptions.length > 2 && <button type="button" onClick={() => setPollOptions(old => old.filter((_, i) => i !== index))}>حذف</button>}
-              </div>
-            ))}
-            {pollOptions.length < 6 && <button type="button" onClick={() => setPollOptions(old => [...old, ''])}>+ افزودن گزینه</button>}
-            <div className="xvr-poll-builder-actions">
-              <button type="submit" disabled={!connected}>انتشار نظرسنجی</button>
-              <button type="button" onClick={() => setShowPoll(false)}>انصراف</button>
-            </div>
-          </div>
-        </form>
-      )}
-
-      {(reply || editing) && (
-        <div className="xvr-compose-context">
-          <div><b>{editing ? 'ویرایش پیام' : `پاسخ به ${reply?.senderName}`}</b><small>{editing ? editing.text : reply?.text}</small></div>
-          <button type="button" onClick={editing ? cancelEdit : () => setReply(null)}>✕</button>
-        </div>
-      )}
-
-      {showEmoji && (
-        <div className="xvr-compose-emojis">
-          {EMOJIS.map(emoji => <button type="button" key={emoji} onClick={() => { setText(value => value + emoji); setShowEmoji(false) }}>{emoji}</button>)}
-        </div>
-      )}
-
-      <form className="message-compose xvr-compose" onSubmit={editing ? event => { event.preventDefault(); saveEdit() } : send}>
-        <button type="button" className="xvr-tool" onClick={() => setShowEmoji(value => !value)} title="ایموجی">😊</button>
-        <button type="button" className="xvr-tool" onClick={() => setShowTools(value => !value)} title="ابزارهای گفتگو">＋</button>
-        <select aria-label="فونت پیام" value={font} onChange={event => setFont(event.target.value)} disabled={Boolean(editing)}>
-          {FONTS.map(value => <option key={value} value={value}>{value === 'inherit' ? 'فونت پیش‌فرض' : value}</option>)}
-        </select>
-        <textarea
-          value={text}
-          onChange={event => setText(event.target.value)}
-          onKeyDown={handleKey}
-          maxLength={1100}
-          rows={1}
-          placeholder={editing ? 'متن ویرایش‌شده را بنویسید...' : connected ? 'پیام خود را بنویسید... برای پرسیدن از شیرون، نامش را بنویسید.' : 'در حال اتصال مجدد؛ می‌توانید تایپ کنید...'}
-        />
-        <button type="submit" className="btn primary" disabled={!connected || !text.trim() || shironBusy}>
-          {editing ? 'ثبت' : shironBusy ? '...' : 'ارسال ↗'}
-        </button>
-      </form>
-    </div>
-  )
+tbody tr {
+  transition: background .18s ease;
 }
+
+tbody tr:hover {
+  background: rgba(217,180,93,.045);
+}
+
+/* ---------- ANNOUNCEMENTS ---------- */
+
+.announcement {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(217,180,93,.08), transparent 45%),
+    #151517;
+  border-color: rgba(217,180,93,.15);
+}
+
+.announcement h3 {
+  color: #f2e4c2;
+}
+
+/* ---------- MESSENGER ---------- */
+
+.messenger-shell,
+.chat-panel,
+.xvr-advanced {
+  border-color: rgba(217,180,93,.22);
+  box-shadow: 0 20px 55px rgba(0,0,0,.24);
+}
+
+.messenger-top {
+  background: linear-gradient(100deg,rgba(217,180,93,.08),transparent);
+}
+
+.message-bubble {
+  box-shadow: 0 6px 20px rgba(0,0,0,.13);
+  transition: border-color .2s, transform .2s;
+}
+
+.message-bubble:hover {
+  border-color: rgba(217,180,93,.34);
+}
+
+.message-bubble.mine {
+  background: linear-gradient(130deg,rgba(173,137,65,.19),rgba(92,70,30,.12));
+}
+
+.message-compose input,
+.xvr-compose textarea {
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.message-compose input:focus,
+.xvr-compose textarea:focus {
+  border-color: rgba(217,180,93,.65);
+  box-shadow: 0 0 0 3px rgba(217,180,93,.08);
+}
+
+/* ---------- COACH COMMAND CENTER ---------- */
+
+.coach-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 85% 20%,rgba(217,180,93,.19),transparent 36%),
+    linear-gradient(120deg,#111a16,#211d14);
+  border-color: rgba(217,180,93,.28);
+  box-shadow: 0 18px 45px rgba(0,0,0,.2);
+}
+
+.coach-emblem {
+  animation: xvr-crown-float 5s ease-in-out infinite;
+}
+
+@keyframes xvr-crown-float {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+.coach-kpis > div {
+  border-color: rgba(217,180,93,.16);
+  background: linear-gradient(145deg,rgba(217,180,93,.06),rgba(255,255,255,.018));
+  transition: .25s ease;
+}
+
+.coach-kpis > div:hover {
+  border-color: rgba(217,180,93,.42);
+  transform: translateY(-3px);
+}
+
+.coach-action {
+  border-color: rgba(217,180,93,.13);
+  background: linear-gradient(130deg,rgba(255,255,255,.035),rgba(255,255,255,.012));
+}
+
+.coach-action:hover {
+  border-color: rgba(217,180,93,.48);
+  box-shadow: 0 12px 28px rgba(0,0,0,.18);
+}
+
+/* ---------- TACTICAL STUDIO ---------- */
+
+.tactics-intro,
+.tactic-control-card,
+.tactics-canvas-panel {
+  border-color: rgba(217,180,93,.18);
+}
+
+.formation-presets button,
+.tactic-tools button {
+  transition: .2s ease;
+}
+
+.formation-presets button:hover,
+.tactic-tools button:hover {
+  border-color: rgba(217,180,93,.48);
+  color: #f2d994;
+  transform: translateY(-2px);
+}
+
+.pitch-wrap {
+  border-color: rgba(217,180,93,.20);
+  box-shadow: inset 0 0 25px rgba(0,0,0,.2);
+}
+
+/* ---------- TOAST ---------- */
+
+.toast {
+  border: 1px solid rgba(217,180,93,.48);
+  background: linear-gradient(130deg,#302719,#171714);
+  color: #f2dfb1;
+  box-shadow: 0 12px 35px rgba(0,0,0,.35);
+  animation: xvr-toast-in .3s ease both;
+}
+
+@keyframes xvr-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- RESPONSIVE ---------- */
+
+@media (max-width: 1050px) {
+  .content-wrap {
+    padding: 23px 22px 35px;
+  }
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    padding-inline: 13px;
+  }
+
+  .sidebar {
+    border-left: 1px solid rgba(217,180,93,.22);
+    box-shadow: -20px 0 60px rgba(0,0,0,.48);
+  }
+
+  .content-wrap {
+    padding: 17px 13px 28px;
+  }
+
+  .dashboard .hero {
+    border-radius: 17px;
+    box-shadow: 0 15px 35px rgba(0,0,0,.22);
+  }
+
+  .xvr-stat-card {
+    padding: 15px;
+    border-radius: 15px;
+  }
+
+  .xvr-stat-icon {
+    width: 37px;
+    height: 37px;
+    flex-basis: 37px;
+  }
+
+  .xvr-stat-value {
+    margin: 15px 0 11px;
+  }
+
+  .xvr-modal-backdrop {
+    align-items: center;
+    padding: 11px;
+  }
+
+  .xvr-modal {
+    width: 100%;
+    max-height: 90dvh;
+    border-radius: 18px;
+  }
+
+  .xvr-modal-header {
+    padding: 17px 16px 14px;
+  }
+
+  .xvr-modal-body {
+    padding: 19px 16px;
+  }
+
+  .xvr-modal-divider {
+    margin-inline: 16px;
+  }
+
+  .xvr-modal-footer {
+    padding: 11px 16px;
+  }
+
+  .xvr-modal-header h3 {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 380px) {
+  .stat-grid {
+    gap: 7px;
+  }
+
+  .xvr-stat-card {
+    padding: 12px;
+  }
+
+  .xvr-stat-label {
+    font-size: 10px;
+  }
+
+  .xvr-stat-value strong {
+    font-size: 23px;
+  }
+
+  .xvr-modal-footer-mark {
+    font-size: 7px;
+  }
+}
+
+/* ---------- ACCESSIBILITY ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+
+  .xvr-stat-card {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ==================================================
+   XVR LOGIN V3 — CINEMATIC CLUB EXPERIENCE
+   Premium black & gold / Responsive / Lightweight
+================================================== */
+
+.xvr-login-v3 {
+  --xvr-gold: #e6c36f;
+  --xvr-gold-light: #ffe4a0;
+  --xvr-gold-dark: #9c7835;
+  --xvr-bg: #080909;
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  width: 100%;
+  overflow: hidden;
+  padding: 32px 16px;
+  background:
+    radial-gradient(ellipse at 50% 45%, #282216 0%, #11110e 38%, #070808 85%);
+}
+
+.xvr-login-v3,
+.xvr-login-v3 * {
+  box-sizing: border-box;
+}
+
+/* BACKGROUND */
+
+.xvr-scene {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, transparent 10%, rgba(0,0,0,.4) 100%);
+}
+
+.xvr-scene-glow {
+  position: absolute;
+  width: min(60vw, 680px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(100px);
+  opacity: .16;
+  will-change: transform;
+}
+
+.glow-a {
+  top: -30%;
+  right: -15%;
+  background: #d6a94b;
+  animation: xvrGlowA 18s ease-in-out infinite alternate;
+}
+
+.glow-b {
+  bottom: -35%;
+  left: -20%;
+  background: #92702b;
+  opacity: .13;
+  animation: xvrGlowB 22s ease-in-out infinite alternate;
+}
+
+.glow-c {
+  top: 35%;
+  left: 35%;
+  width: 300px;
+  background: #f5d17c;
+  opacity: .07;
+  animation: xvrGlowC 15s ease-in-out infinite alternate;
+}
+
+/* GRID */
+
+.xvr-scene-grid {
+  position: absolute;
+  inset: 0;
+  opacity: .11;
+  background-image:
+    linear-gradient(rgba(220,185,105,.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(220,185,105,.16) 1px, transparent 1px);
+  background-size: 70px 70px;
+  mask-image: radial-gradient(ellipse at center, #000, transparent 78%);
+  animation: xvrGridDrift 40s linear infinite;
+}
+
+/* LIGHT BEAM */
+
+.xvr-scene-beam {
+  position: absolute;
+  top: -60%;
+  left: -40%;
+  width: 28%;
+  height: 220%;
+  transform: rotate(25deg);
+  filter: blur(22px);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255,220,145,.035),
+    rgba(255,220,145,.12),
+    transparent
+  );
+  animation: xvrBeam 15s ease-in-out infinite;
+}
+
+/* ORBIT RINGS */
+
+.xvr-scene-ring {
+  position: absolute;
+  border: 1px solid rgba(226,189,104,.09);
+  border-radius: 50%;
+  aspect-ratio: 1;
+}
+
+.ring-a {
+  width: min(75vw, 780px);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  animation: xvrRingPulse 8s ease-in-out infinite;
+}
+
+.ring-b {
+  width: min(95vw, 1050px);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-style: dashed;
+  border-color: rgba(226,189,104,.055);
+  animation: xvrRingRotate 100s linear infinite;
+}
+
+.ring-c {
+  width: min(115vw, 1250px);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-color: rgba(226,189,104,.035);
+}
+
+/* PARTICLES */
+
+.xvr-scene-particles {
+  position: absolute;
+  inset: 0;
+}
+
+.xvr-scene-particle {
+  position: absolute;
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #e8c879;
+  box-shadow: 0 0 12px rgba(232,200,121,.8);
+  opacity: 0;
+  animation: xvrParticle 12s linear infinite;
+}
+
+.xvr-scene-particle:nth-child(3n) {
+  width: 5px;
+  height: 5px;
+  background: #fff0bd;
+}
+
+.xvr-scene-particle:nth-child(4n) {
+  width: 2px;
+  height: 2px;
+  animation-direction: reverse;
+}
+
+/* LOGIN STAGE */
+
+.xvr-login-stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  perspective: 1200px;
+}
+
+/* LOGIN CARD */
+
+.xvr-login-v3-card {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 455px);
+  padding: 34px 35px 25px;
+  overflow: hidden;
+  border: 1px solid rgba(226,189,104,.25);
+  border-radius: 27px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(225,185,91,.12), transparent 48%),
+    linear-gradient(145deg, rgba(31,29,24,.94), rgba(9,10,10,.97));
+  box-shadow:
+    0 35px 100px rgba(0,0,0,.68),
+    0 0 70px rgba(220,180,85,.075),
+    inset 0 1px rgba(255,255,255,.075);
+  backdrop-filter: blur(25px);
+  -webkit-backdrop-filter: blur(25px);
+  animation: xvrLoginEnter .85s cubic-bezier(.16,1,.3,1) both;
+}
+
+.xvr-login-v3-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12%;
+  width: 76%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffe5a0, transparent);
+  box-shadow: 0 0 20px rgba(255,220,145,.5);
+}
+
+.xvr-login-v3-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -100%;
+  left: -90%;
+  width: 55%;
+  height: 300%;
+  transform: rotate(25deg);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255,255,255,.035),
+    transparent
+  );
+  animation: xvrCardShine 12s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* TOPLINE */
+
+.xvr-login-topline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 25px;
+  color: #bca36d;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 3px;
+}
+
+.xvr-login-topline span:first-child,
+.xvr-login-topline span:last-child {
+  width: 28px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #b9974d);
+}
+
+.xvr-login-topline span:last-child {
+  transform: rotate(180deg);
+}
+
+/* LOGO */
+
+.xvr-login-logo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 91px;
+  height: 91px;
+  margin: 0 auto 17px;
+  border: 1px solid rgba(226,189,104,.48);
+  border-radius: 27px;
+  background: linear-gradient(145deg, #30291c, #111);
+  box-shadow:
+    0 0 35px rgba(226,189,104,.12),
+    inset 0 0 24px rgba(226,189,104,.08);
+  animation: xvrLogoFloat 5s ease-in-out infinite;
+}
+
+.xvr-login-logo-inner {
+  color: #f0d18a;
+  font-size: 27px;
+  font-weight: 950;
+  letter-spacing: 3px;
+  text-shadow: 0 0 20px rgba(240,209,138,.25);
+}
+
+.xvr-logo-orbit {
+  position: absolute;
+  inset: -9px;
+  border: 1px solid rgba(226,189,104,.16);
+  border-radius: 31px;
+  animation: xvrLogoOrbit 18s linear infinite;
+}
+
+/* TEXT */
+
+.xvr-login-edition {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 13px;
+  color: #b9a16d;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.xvr-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d9b760;
+  box-shadow: 0 0 10px rgba(217,183,96,.8);
+  animation: xvrLivePulse 2s ease-in-out infinite;
+}
+
+.xvr-login-v3-card h1 {
+  margin: 0;
+  color: #f4ead2;
+  text-align: center;
+  font-size: clamp(20px, 4vw, 25px);
+  font-weight: 900;
+  letter-spacing: -.5px;
+}
+
+.xvr-login-subtitle {
+  margin: 10px 0 25px;
+  color: #96918a;
+  text-align: center;
+  font-size: 12px;
+}
+
+/* DIVIDER */
+
+.xvr-login-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 21px;
+}
+
+.xvr-login-divider span {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(220,185,105,.2));
+}
+
+.xvr-login-divider span:last-child {
+  transform: rotate(180deg);
+}
+
+.xvr-login-divider b {
+  color: #c6ad75;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* INPUTS */
+
+.xvr-login-field {
+  display: block;
+  margin-bottom: 17px;
+}
+
+.xvr-login-field > span {
+  display: block;
+  margin-bottom: 9px;
+  color: #d9cba9;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.xvr-login-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.xvr-login-input input {
+  width: 100%;
+  min-width: 0;
+  min-height: 51px;
+  padding: 0 43px 0 66px;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 13px;
+  outline: none;
+  color: #f5e9cf;
+  background: rgba(255,255,255,.035);
+  font: inherit;
+  font-size: 13px;
+  transition: border-color .2s, background .2s, box-shadow .2s;
+}
+
+.xvr-login-input input::placeholder {
+  color: #77736b;
+  opacity: 1;
+}
+
+.xvr-login-input input:focus {
+  border-color: rgba(226,189,104,.65);
+  background: rgba(226,189,104,.045);
+  box-shadow: 0 0 0 3px rgba(226,189,104,.075);
+}
+
+.xvr-login-input input:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.xvr-input-symbol {
+  position: absolute;
+  right: 15px;
+  z-index: 1;
+  color: #c6a65b;
+  font-size: 19px;
+  pointer-events: none;
+}
+
+.xvr-pin-toggle {
+  position: absolute;
+  left: 9px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 8px;
+  color: #c9ad6c;
+  background: rgba(220,185,105,.08);
+  font-size: 10px;
+  cursor: pointer;
+  transition: background .2s, color .2s;
+}
+
+.xvr-pin-toggle:hover {
+  color: #ffe4a0;
+  background: rgba(220,185,105,.17);
+}
+
+.xvr-pin-toggle:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* ERROR */
+
+.xvr-login-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 13px;
+  margin: 4px 0 14px;
+  border: 1px solid rgba(239,91,91,.25);
+  border-radius: 12px;
+  color: #ffb2b2;
+  background: rgba(239,91,91,.075);
+  font-size: 11px;
+  line-height: 1.9;
+  animation: xvrErrorIn .25s ease both;
+}
+
+.xvr-error-symbol {
+  display: grid;
+  flex: 0 0 19px;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid rgba(255,150,150,.5);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+/* SUBMIT */
+
+.xvr-login-submit {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 53px;
+  margin-top: 23px;
+  border: 1px solid rgba(255,230,164,.45);
+  border-radius: 13px;
+  color: #17130b;
+  background: linear-gradient(115deg, #a98235, #f0d18a 48%, #bd974c);
+  box-shadow:
+    0 8px 25px rgba(188,148,65,.16),
+    inset 0 1px rgba(255,255,255,.35);
+  font-weight: 900;
+  transition: transform .2s, box-shadow .2s, filter .2s;
+}
+
+.xvr-login-submit:not(:disabled):hover {
+  transform: translateY(-2px);
+  filter: brightness(1.07);
+  box-shadow: 0 13px 32px rgba(188,148,65,.27);
+}
+
+.xvr-login-submit:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.xvr-login-submit:disabled {
+  opacity: .7;
+  cursor: wait;
+}
+
+.xvr-login-arrow {
+  margin-right: auto;
+  font-size: 19px;
+}
+
+.xvr-login-loader {
+  width: 17px;
+  height: 17px;
+  border: 2px solid rgba(20,17,10,.25);
+  border-top-color: #211a0d;
+  border-radius: 50%;
+  animation: xvrLoader .7s linear infinite;
+}
+
+/* FOOTER */
+
+.xvr-login-security {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  margin-top: 19px;
+  color: #858078;
+  font-size: 10px;
+}
+
+.xvr-login-security span {
+  color: #d5b568;
+  font-size: 8px;
+}
+
+.xvr-login-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 23px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(255,255,255,.07);
+  color: #716d64;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+/* ANIMATIONS */
+
+@keyframes xvrGlowA {
+  to { transform: translate(-100px, 90px) scale(1.25); }
+}
+
+@keyframes xvrGlowB {
+  to { transform: translate(120px, -100px) scale(1.3); }
+}
+
+@keyframes xvrGlowC {
+  to { transform: translate(90px, -65px); }
+}
+
+@keyframes xvrGridDrift {
+  to { background-position: 70px 70px; }
+}
+
+@keyframes xvrBeam {
+  0%, 100% { left: -40%; opacity: 0; }
+  20% { opacity: 1; }
+  75% { opacity: .8; }
+  90% { left: 120%; opacity: 0; }
+}
+
+@keyframes xvrRingPulse {
+  0%, 100% { opacity: .45; }
+  50% { opacity: 1; }
+}
+
+@keyframes xvrRingRotate {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes xvrParticle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 25px, 0) scale(.5);
+  }
+  15% { opacity: .8; }
+  80% { opacity: .5; }
+  100% {
+    opacity: 0;
+    transform: translate3d(30px, -130px, 0) scale(1.2);
+  }
+}
+
+@keyframes xvrLoginEnter {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes xvrCardShine {
+  0%, 70% { left: -90%; }
+  100% { left: 150%; }
+}
+
+@keyframes xvrLogoFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes xvrLogoOrbit {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes xvrLivePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+
+@keyframes xvrLoader {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes xvrErrorIn {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 600px) {
+  .xvr-login-v3 {
+    padding: 17px 12px;
+  }
+
+  .xvr-login-v3-card {
+    width: 100%;
+    max-width: 430px;
+    padding: 27px 20px 21px;
+    border-radius: 23px;
+  }
+
+  .xvr-login-logo {
+    width: 77px;
+    height: 77px;
+    border-radius: 23px;
+  }
+
+  .xvr-login-logo-inner {
+    font-size: 24px;
+  }
+
+  .xvr-scene-glow {
+    filter: blur(75px);
+    opacity: .12;
+  }
+
+  .xvr-scene-grid {
+    background-size: 48px 48px;
+  }
+
+  .xvr-scene-ring {
+    opacity: .6;
+  }
+}
+
+@media (max-width: 360px) {
+  .xvr-login-v3-card {
+    padding: 24px 16px 19px;
+  }
+
+  .xvr-login-v3-card h1 {
+    font-size: 19px;
+  }
+
+  .xvr-login-footer {
+    font-size: 8px;
+  }
+}
+
+/* ACCESSIBILITY */
+
+@media (prefers-reduced-motion: reduce) {
+  .xvr-login-v3 *,
+  .xvr-login-v3 *::before,
+  .xvr-login-v3 *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* ========================================================================
+   XVR — VERJA NOIR / NEXT-GENERATION STYLESHEET LAYER
+   Additive upgrade for the existing stylesheet.
+   Goals: visual consistency, responsive behavior, accessibility,
+   predictable rendering, and reduced unnecessary paint/compositing work.
+   Existing component class names and application behavior are preserved.
+======================================================================== */
+
+/* ------------------------------------------------------------------------
+   1. DESIGN TOKENS
+------------------------------------------------------------------------ */
+:root {
+  color-scheme: dark;
+
+  --xvr-gold-50: #fff8e8;
+  --xvr-gold-100: #f9eac2;
+  --xvr-gold-200: #f0d99d;
+  --xvr-gold-300: #e6c36f;
+  --xvr-gold-400: #d9b45d;
+  --xvr-gold-500: #bd984c;
+  --xvr-gold-600: #9c7835;
+  --xvr-gold-700: #765a2b;
+
+  --xvr-bg-deep: #070809;
+  --xvr-bg: #090a0b;
+  --xvr-surface: #111315;
+  --xvr-surface-raised: #17191b;
+  --xvr-surface-hover: #1d1e1e;
+  --xvr-line-soft: rgba(255, 255, 255, .065);
+  --xvr-line-gold: rgba(217, 180, 93, .20);
+
+  --xvr-text-strong: #fff8e9;
+  --xvr-text: #f2eee4;
+  --xvr-text-soft: #c4beaf;
+  --xvr-text-muted: #969186;
+  --xvr-text-faint: #77736a;
+
+  --xvr-success: #70c5a0;
+  --xvr-warning: #e6bd68;
+  --xvr-danger: #e58b83;
+  --xvr-info: #76aee5;
+
+  --xvr-radius-xs: 7px;
+  --xvr-radius-sm: 10px;
+  --xvr-radius-md: 14px;
+  --xvr-radius-lg: 18px;
+  --xvr-radius-xl: 23px;
+  --xvr-radius-2xl: 28px;
+
+  --xvr-shadow-soft: 0 8px 24px rgba(0, 0, 0, .18);
+  --xvr-shadow-card: 0 14px 34px rgba(0, 0, 0, .23);
+  --xvr-shadow-floating: 0 24px 70px rgba(0, 0, 0, .42);
+  --xvr-glow-gold: 0 0 24px rgba(217, 180, 93, .12);
+
+  --xvr-motion-fast: 140ms;
+  --xvr-motion-base: 220ms;
+  --xvr-motion-slow: 360ms;
+  --xvr-ease-out: cubic-bezier(.2, .75, .25, 1);
+  --xvr-ease-spring: cubic-bezier(.2, .8, .2, 1);
+
+  --xvr-focus-ring: 0 0 0 3px rgba(217, 180, 93, .22);
+  --xvr-content-max: 1600px;
+}
+
+/* ------------------------------------------------------------------------
+   2. GLOBAL BASELINE AND RENDERING STABILITY
+------------------------------------------------------------------------ */
+html {
+  min-width: 320px;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-block-start: 88px;
+  overscroll-behavior-y: contain;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow-x: hidden;
+  color: var(--xvr-text);
+  background-color: var(--xvr-bg-deep);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:where(img, video, canvas, svg) {
+  max-width: 100%;
+}
+
+:where(img, video) {
+  height: auto;
+}
+
+:where(button, input, select, textarea) {
+  font: inherit;
+}
+
+:where(button, [role="button"], input, select, textarea, a) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(button, [role="button"]) {
+  touch-action: manipulation;
+}
+
+:where(p, h1, h2, h3, h4, h5, h6) {
+  overflow-wrap: break-word;
+}
+
+:where(pre, code) {
+  direction: ltr;
+  unicode-bidi: plaintext;
+}
+
+:where(:focus-visible) {
+  outline: 2px solid var(--xvr-gold-300);
+  outline-offset: 3px;
+}
+
+:where(button, input, select, textarea):focus-visible {
+  outline-offset: 2px;
+}
+
+::selection {
+  color: #17130b;
+  background: var(--xvr-gold-300);
+}
+
+:where(a) {
+  color: inherit;
+  text-underline-offset: .2em;
+}
+
+:where(button:disabled, input:disabled, select:disabled, textarea:disabled) {
+  cursor: not-allowed;
+}
+
+button:disabled {
+  opacity: .55;
+  transform: none !important;
+  filter: none !important;
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--xvr-text-faint);
+  opacity: 1;
+}
+
+:where(input, textarea, select) {
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------------
+   3. APP FRAME, CONTENT WIDTH, AND SCROLLING
+------------------------------------------------------------------------ */
+.app-shell {
+  min-height: 100vh;
+  min-height: 100svh;
+  isolation: isolate;
+  color: var(--xvr-text);
+  background-color: var(--xvr-bg);
+}
+
+.main-area,
+.content-wrap,
+.dashboard,
+.page-content {
+  min-width: 0;
+}
+
+.main-area {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.content-wrap {
+  width: 100%;
+  max-width: var(--xvr-content-max);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  animation-duration: .32s;
+}
+
+.content-wrap :where(button, input, select, textarea) {
+  max-width: 100%;
+}
+
+/* Keep scrolling smooth without forcing expensive smooth scrolling everywhere. */
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .content-wrap,
+  .xvr-modal-body,
+  .messenger-shell,
+  .chat-panel {
+    scrollbar-gutter: stable;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   4. SIDEBAR AND NAVIGATION INTERACTIONS
+------------------------------------------------------------------------ */
+.sidebar {
+  isolation: isolate;
+  overscroll-behavior: contain;
+}
+
+.nav-item {
+  min-width: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  transition-duration: var(--xvr-motion-base);
+  transition-timing-function: var(--xvr-ease-out);
+}
+
+.nav-item :where(span, strong, small) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nav-item:focus-visible {
+  position: relative;
+  z-index: 2;
+  outline: 2px solid var(--xvr-gold-300);
+  outline-offset: -2px;
+}
+
+.nav-item.active {
+  color: var(--xvr-gold-100);
+}
+
+.brand,
+.user-mini {
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------------
+   5. TOP BAR AND STATUS INDICATORS
+------------------------------------------------------------------------ */
+.topbar {
+  padding-top: max(0px, env(safe-area-inset-top));
+  isolation: isolate;
+}
+
+.topbar :where(button, a) {
+  flex-shrink: 0;
+}
+
+.topbar :where(h1, h2, h3, p, span) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.online-dot {
+  flex: 0 0 auto;
+  contain: layout paint;
+}
+
+/* ------------------------------------------------------------------------
+   6. CARDS, PANELS, AND DASHBOARD COMPONENTS
+------------------------------------------------------------------------ */
+:where(.panel, .settings-card, .announcement, .video-card,
+       .tactic-control-card, .tactics-canvas-panel, .stat-card,
+       .xvr-stat-card, .coach-action, .coach-kpis > div) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel,
+.settings-card,
+.announcement,
+.video-card,
+.tactic-control-card,
+.tactics-canvas-panel {
+  border-radius: var(--xvr-radius-lg);
+}
+
+.panel-heading,
+.xvr-stat-top,
+.xvr-stat-bottom,
+.coach-kpis,
+.coach-action {
+  min-width: 0;
+}
+
+.panel-heading :where(h2, h3, p),
+.settings-card :where(h2, h3, p) {
+  overflow-wrap: anywhere;
+}
+
+/* Stat cards stay visible even when an optional reveal observer is unavailable. */
+.xvr-stat-card {
+  opacity: 1;
+  transform: none;
+  contain: paint;
+  transition-duration: var(--xvr-motion-base);
+}
+
+.xvr-stat-card.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.xvr-stat-value strong,
+.stat-card strong,
+.coach-kpis strong {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.xvr-stat-card :where(small, span, p),
+.stat-card :where(small, span, p) {
+  overflow-wrap: anywhere;
+}
+
+/* Hover elevation is reserved for devices that actually support hover. */
+@media (hover: hover) and (pointer: fine) {
+  .xvr-stat-card:hover,
+  .stat-card:hover,
+  .panel:hover,
+  .announcement:hover,
+  .video-card:hover,
+  .coach-action:hover {
+    transform: translateY(-3px);
+  }
+}
+
+/* ------------------------------------------------------------------------
+   7. BUTTON SYSTEM AND CLICK FEEDBACK
+------------------------------------------------------------------------ */
+.btn,
+.icon-btn,
+.xvr-login-submit,
+.xvr-modal-close,
+.xvr-pin-toggle {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.btn,
+.icon-btn {
+  min-width: 0;
+  transition-timing-function: var(--xvr-ease-out);
+}
+
+.btn:active:not(:disabled),
+.icon-btn:active:not(:disabled),
+.xvr-login-submit:active:not(:disabled) {
+  transform: translateY(1px) scale(.985);
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.xvr-login-submit:focus-visible,
+.xvr-modal-close:focus-visible,
+.xvr-pin-toggle:focus-visible {
+  outline: 2px solid var(--xvr-gold-200);
+  outline-offset: 3px;
+  box-shadow: var(--xvr-focus-ring);
+}
+
+.btn.primary {
+  color: #17130b;
+  font-weight: 850;
+}
+
+.btn:disabled::after,
+.btn:disabled::before {
+  display: none;
+}
+
+/* ------------------------------------------------------------------------
+   8. FORM CONTROLS, VALIDATION, AND AUTOFILL
+------------------------------------------------------------------------ */
+.field,
+.xvr-login-field {
+  min-width: 0;
+}
+
+.field input,
+.field select,
+.field textarea,
+.search-box,
+.chat-compose input,
+.message-compose input,
+.xvr-compose textarea,
+.xvr-login-input input {
+  min-width: 0;
+  max-width: 100%;
+  caret-color: var(--xvr-gold-300);
+}
+
+.field input,
+.field select,
+.search-box,
+.chat-compose input,
+.message-compose input,
+.xvr-login-input input {
+  min-height: 44px;
+}
+
+.field textarea,
+.xvr-compose textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+.field :where(input, select, textarea):focus,
+.search-box:focus-within,
+.chat-compose input:focus,
+.message-compose input:focus,
+.xvr-compose textarea:focus {
+  outline: none;
+}
+
+.field :where(input, select, textarea):disabled,
+.xvr-login-input input:disabled {
+  opacity: .62;
+  cursor: not-allowed;
+}
+
+.field :where(input, select, textarea)[aria-invalid="true"],
+.field :where(input, select, textarea).is-invalid {
+  border-color: rgba(229, 139, 131, .78);
+  box-shadow: 0 0 0 3px rgba(229, 139, 131, .10);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--xvr-text-strong);
+  -webkit-box-shadow: 0 0 0 1000px #151613 inset;
+  transition: background-color 9999s ease-out 0s;
+}
+
+/* ------------------------------------------------------------------------
+   9. MODALS, DIALOGS, AND OVERLAY LAYERS
+------------------------------------------------------------------------ */
+.xvr-modal-backdrop {
+  padding-block: max(11px, env(safe-area-inset-top))
+    max(11px, env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+
+.xvr-modal {
+  width: min(100%, 850px);
+  max-height: min(88vh, 850px);
+  max-height: min(88dvh, 850px);
+  overscroll-behavior: contain;
+}
+
+.xvr-modal-body {
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.xvr-modal-header,
+.xvr-modal-footer {
+  flex: 0 0 auto;
+}
+
+.xvr-modal-body :where(input, select, textarea, button) {
+  max-width: 100%;
+}
+
+/* ------------------------------------------------------------------------
+   10. TABLES AND DENSE DATA VIEWS
+------------------------------------------------------------------------ */
+.table-wrap {
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.table-wrap table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table-wrap :where(th, td) {
+  overflow-wrap: anywhere;
+}
+
+.table-wrap thead {
+  position: relative;
+  z-index: 1;
+}
+
+.table-wrap tbody tr:focus-within {
+  background: rgba(217, 180, 93, .055);
+}
+
+/* ------------------------------------------------------------------------
+   11. ANNOUNCEMENTS, NOTICES, AND SCHEDULES
+------------------------------------------------------------------------ */
+.announcement,
+.notice-row,
+.schedule-row {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.announcement :where(h2, h3, p, small),
+.notice-row :where(span, p, small),
+.schedule-row :where(span, p, small) {
+  overflow-wrap: anywhere;
+}
+
+.date-tile {
+  flex: 0 0 auto;
+}
+
+/* ------------------------------------------------------------------------
+   12. MESSENGER AND CHAT
+------------------------------------------------------------------------ */
+.messenger-shell,
+.chat-panel,
+.xvr-advanced {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.messenger-top {
+  min-width: 0;
+}
+
+.message-bubble {
+  max-width: min(88%, 680px);
+  overflow-wrap: anywhere;
+  word-break: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+.message-bubble :where(p, span, a) {
+  overflow-wrap: anywhere;
+}
+
+.message-compose,
+.chat-compose,
+.xvr-compose {
+  min-width: 0;
+}
+
+.message-compose :where(input, button),
+.chat-compose :where(input, button),
+.xvr-compose :where(textarea, button) {
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------------
+   13. COACH CENTER AND TACTICAL STUDIO
+------------------------------------------------------------------------ */
+.coach-hero,
+.coach-emblem,
+.coach-kpis,
+.coach-action,
+.tactics-intro,
+.tactic-control-card,
+.tactics-canvas-panel,
+.pitch-wrap {
+  min-width: 0;
+}
+
+.coach-hero {
+  isolation: isolate;
+}
+
+.coach-kpis > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.formation-presets button,
+.tactic-tools button {
+  touch-action: manipulation;
+}
+
+.pitch-wrap {
+  position: relative;
+  overflow: hidden;
+  contain: layout paint;
+  isolation: isolate;
+}
+
+.pitch-wrap :where(svg, canvas) {
+  display: block;
+  max-width: 100%;
+}
+
+/* ------------------------------------------------------------------------
+   14. TOASTS AND TRANSIENT FEEDBACK
+------------------------------------------------------------------------ */
+.toast {
+  max-width: min(92vw, 520px);
+  overflow-wrap: anywhere;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  box-shadow: var(--xvr-shadow-floating);
+}
+
+/* ------------------------------------------------------------------------
+   15. LOGIN — VISUAL QUALITY WITH LOWER PAINT COST
+------------------------------------------------------------------------ */
+.xvr-login-v3 {
+  min-height: 100vh;
+  min-height: 100svh;
+  min-height: 100dvh;
+  padding-block: max(17px, env(safe-area-inset-top))
+    max(17px, env(safe-area-inset-bottom));
+}
+
+.xvr-login-v3-card {
+  width: min(100%, 455px);
+  max-height: calc(100dvh - 34px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.xvr-login-input input {
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.xvr-login-submit {
+  touch-action: manipulation;
+}
+
+/* Restrict costly blur on smaller screens while keeping the same composition. */
+@media (max-width: 760px) {
+  .xvr-login-v3-card,
+  .xvr-login-v3 .xvr-scene-glow,
+  .xvr-login-v3 .xvr-scene-beam {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .xvr-login-v3-card {
+    background: linear-gradient(145deg, rgba(31, 29, 24, .98), rgba(9, 10, 10, .99));
+    box-shadow: 0 22px 55px rgba(0, 0, 0, .55), inset 0 1px rgba(255, 255, 255, .06);
+  }
+
+  .xvr-scene-glow {
+    filter: blur(58px);
+    opacity: .10;
+  }
+
+  .xvr-scene-beam,
+  .xvr-scene-grid {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   16. RESPONSIVE LAYOUT REFINEMENTS
+------------------------------------------------------------------------ */
+@media (max-width: 1200px) {
+  .content-wrap {
+    max-width: 100%;
+  }
+
+  .xvr-modal-large {
+    max-width: min(850px, 96vw);
+  }
+}
+
+@media (max-width: 900px) {
+  html {
+    scroll-padding-block-start: 72px;
+  }
+
+  .topbar {
+    max-width: 100%;
+  }
+
+  .xvr-modal-backdrop {
+    align-items: center;
+  }
+
+  .xvr-modal {
+    max-height: min(90vh, 850px);
+    max-height: min(90dvh, 850px);
+  }
+}
+
+@media (max-width: 760px) {
+  .content-wrap {
+    animation-duration: .22s;
+  }
+
+  .sidebar {
+    max-width: min(88vw, 340px);
+  }
+
+  .topbar {
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  .xvr-stat-card,
+  .stat-card,
+  .panel,
+  .settings-card,
+  .announcement,
+  .video-card {
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .18);
+  }
+
+  .xvr-stat-card:hover,
+  .stat-card:hover,
+  .panel:hover,
+  .announcement:hover,
+  .video-card:hover {
+    transform: none;
+  }
+
+  .message-bubble {
+    max-width: 94%;
+  }
+
+  .xvr-modal-backdrop {
+    padding-inline: max(10px, env(safe-area-inset-left))
+      max(10px, env(safe-area-inset-right));
+  }
+
+  .xvr-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92vh;
+    max-height: 92dvh;
+  }
+}
+
+@media (max-width: 600px) {
+  html {
+    scroll-padding-block-start: 64px;
+  }
+
+  .xvr-login-v3 {
+    padding-inline: 12px;
+  }
+
+  .xvr-login-v3-card {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .xvr-login-footer {
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .xvr-modal-header,
+  .xvr-modal-body,
+  .xvr-modal-footer {
+    min-width: 0;
+  }
+
+  .xvr-modal-footer {
+    flex-wrap: wrap;
+  }
+
+  .table-wrap {
+    border-radius: var(--xvr-radius-md);
+  }
+}
+
+@media (max-width: 420px) {
+  .content-wrap {
+    overflow-wrap: anywhere;
+  }
+
+  .xvr-stat-value {
+    gap: 7px;
+  }
+
+  .xvr-stat-value strong {
+    font-size: clamp(21px, 7vw, 28px);
+  }
+
+  .xvr-modal-header {
+    gap: 10px;
+  }
+
+  .xvr-modal-heading {
+    gap: 10px;
+  }
+
+  .xvr-modal-symbol {
+    width: 39px;
+    height: 39px;
+    flex-basis: 39px;
+  }
+
+  .xvr-login-topline {
+    letter-spacing: 1.8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .xvr-login-v3-card {
+    padding-inline: 14px;
+  }
+
+  .xvr-login-topline {
+    gap: 7px;
+    font-size: 8px;
+  }
+
+  .xvr-modal-footer-mark {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   17. HOVER, POINTER, AND TOUCH DEVICE OPTIMIZATION
+------------------------------------------------------------------------ */
+@media (hover: none), (pointer: coarse) {
+  .nav-item:hover,
+  .btn:hover,
+  .icon-btn:hover,
+  .xvr-stat-card:hover,
+  .stat-card:hover,
+  .panel:hover,
+  .announcement:hover,
+  .video-card:hover,
+  .coach-kpis > div:hover,
+  .coach-action:hover,
+  .formation-presets button:hover,
+  .tactic-tools button:hover {
+    transform: none;
+  }
+
+  .btn::after {
+    display: none;
+  }
+
+  .xvr-modal-close,
+  .icon-btn,
+  .btn,
+  .formation-presets button,
+  .tactic-tools button {
+    min-height: 40px;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   18. REDUCED MOTION AND LOW-POWER FRIENDLY MODE
+------------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-delay: 0ms !important;
+    transition-duration: .01ms !important;
+  }
+
+  .xvr-stat-card {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .sidebar,
+  .topbar,
+  .xvr-modal-backdrop,
+  .xvr-login-v3-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .sidebar {
+    background: #0c0d0e;
+  }
+
+  .topbar {
+    background: #0b0c0d;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   19. CONTRAST, FORCED COLORS, AND KEYBOARD ACCESSIBILITY
+------------------------------------------------------------------------ */
+:where(.nav-item, .btn, .icon-btn, .coach-action, .formation-presets button,
+       .tactic-tools button, .xvr-modal-close, .xvr-pin-toggle):focus-visible {
+  outline: 2px solid var(--xvr-gold-200);
+  outline-offset: 3px;
+}
+
+:where(.xvr-stat-label, .xvr-stat-bottom small, .xvr-login-security,
+       .xvr-login-footer, .xvr-modal-footer-mark) {
+  text-wrap: pretty;
+}
+
+@media (forced-colors: active) {
+  :where(button, input, select, textarea, a, [role="button"]):focus-visible {
+    outline: 2px solid Highlight;
+  }
+
+  .nav-item.active,
+  .btn.primary,
+  .xvr-login-submit {
+    border: 1px solid ButtonText;
+  }
+
+  .online-dot,
+  .xvr-live-dot {
+    outline: 1px solid currentColor;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   20. PRINT SAFETY — KEEP PRINTED CLUB INFORMATION LEGIBLE
+------------------------------------------------------------------------ */
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  html,
+  body,
+  .app-shell,
+  .main-area,
+  .content-wrap {
+    min-width: 0;
+    color: #111 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+
+  .sidebar,
+  .topbar,
+  .xvr-modal-backdrop,
+  .toast,
+  .xvr-scene,
+  .btn,
+  .icon-btn {
+    display: none !important;
+  }
+
+  .panel,
+  .settings-card,
+  .announcement,
+  .video-card,
+  .stat-card,
+  .xvr-stat-card,
+  .table-wrap {
+    color: #111 !important;
+    background: #fff !important;
+    border: 1px solid #bbb !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  .content-wrap {
+    max-width: none;
+    padding: 0 !important;
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   21. FEATURE SUPPORT FALLBACKS
+------------------------------------------------------------------------ */
+@supports not (height: 100dvh) {
+  .xvr-login-v3 {
+    min-height: 100vh;
+  }
+
+  .xvr-modal {
+    max-height: 90vh;
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .sidebar {
+    background: rgba(12, 13, 14, .98);
+  }
+
+  .topbar {
+    background: rgba(11, 12, 13, .98);
+  }
+
+  .xvr-modal-backdrop {
+    background: rgba(3, 4, 5, .94);
+  }
+}
+
+/* ------------------------------------------------------------------------
+   22. FINAL CONSISTENCY GUARDS
+------------------------------------------------------------------------ */
+[hidden] {
+  display: none !important;
+}
+
+:where(.content-wrap, .xvr-modal-body, .messenger-shell, .chat-panel) {
+  overflow-wrap: anywhere;
+}
+
+:where(.xvr-stat-card, .stat-card, .panel, .settings-card,
+       .announcement, .video-card, .coach-action) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(.xvr-login-v3, .xvr-modal, .messenger-shell, .chat-panel) {
+  isolation: isolate;
+}
+
+/* End of XVR Next-Generation stylesheet layer. */
+
+/* ---------- XVR MESSENGER RECOVERY + ADVANCED TOOLS ---------- */
+.xvr-messenger-glow {
+  box-shadow: 0 20px 55px rgba(0,0,0,.24), 0 0 26px rgba(217,180,93,.08);
+}
+
+.xvr-messenger-tools,
+.xvr-poll-builder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid rgba(217,180,93,.12);
+  background: rgba(12,15,14,.96);
+}
+
+.xvr-messenger-tools button,
+.xvr-poll-builder button,
+.xvr-message-actions button,
+.xvr-reactions button {
+  border: 1px solid rgba(217,180,93,.18);
+  border-radius: 9px;
+  padding: 7px 10px;
+  color: #e8d5a7;
+  background: rgba(217,180,93,.07);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
+.xvr-messenger-tools button:hover,
+.xvr-poll-builder button:hover,
+.xvr-message-actions button:hover,
+.xvr-reactions button:hover {
+  border-color: rgba(217,180,93,.48);
+  background: rgba(217,180,93,.13);
+}
+
+.xvr-poll-builder {
+  align-items: stretch;
+}
+
+.xvr-poll-builder-fields {
+  display: grid;
+  width: 100%;
+  gap: 9px;
+}
+
+.xvr-poll-builder-fields > b,
+.xvr-poll-card > b,
+.xvr-shared-widget > b {
+  color: #e6c77f;
+  font-size: 13px;
+}
+
+.xvr-poll-builder input {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid rgba(217,180,93,.2);
+  border-radius: 9px;
+  padding: 9px 11px;
+  color: #f1eadb;
+  background: rgba(255,255,255,.045);
+  font: inherit;
+}
+
+.xvr-poll-option-input,
+.xvr-poll-builder-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.xvr-poll-option-input input { flex: 1; }
+
+.xvr-poll-card,
+.xvr-shared-widget {
+  display: grid;
+  gap: 9px;
+  margin-top: 7px;
+  padding: 12px;
+  border: 1px solid rgba(217,180,93,.2);
+  border-radius: 12px;
+  background: linear-gradient(145deg,rgba(217,180,93,.08),rgba(255,255,255,.025));
+}
+
+.xvr-poll-card p { margin: 0; white-space: pre-wrap; }
+
+.xvr-poll-options {
+  display: grid;
+  gap: 7px;
+}
+
+.xvr-poll-options button {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px 10px;
+  overflow: hidden;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(217,180,93,.2);
+  border-radius: 9px;
+  color: #f2ead9;
+  background: rgba(0,0,0,.18);
+  text-align: right;
+  cursor: pointer;
+}
+
+.xvr-poll-options button.selected {
+  border-color: rgba(217,180,93,.72);
+  background: rgba(217,180,93,.12);
+}
+
+.xvr-poll-options button > span { position: relative; z-index: 1; }
+.xvr-poll-options button > span:nth-child(2) { color: #cbb57e; font-size: 11px; }
+
+.xvr-poll-options button > i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 0;
+  background: rgba(217,180,93,.12);
+  pointer-events: none;
+  transition: width .25s ease;
+}
+
+.xvr-poll-card > small,
+.xvr-shared-widget > span {
+  color: #aaa395;
+  font-size: 11px;
+}
+
+.xvr-shared-widget > strong {
+  color: #f0dfba;
+  font-size: 14px;
+}
+
+.xvr-compose select {
+  max-width: 112px;
+  min-width: 0;
+  border: 1px solid rgba(217,180,93,.2);
+  border-radius: 8px;
+  padding: 7px;
+  color: #e8d5a7;
+  background: #171916;
+  font: inherit;
+  font-size: 11px;
+}
+
+.xvr-message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.xvr-message-actions button,
+.xvr-reactions button {
+  padding: 4px 7px;
+  font-size: 11px;
+}
+
+.xvr-reaction-picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.xvr-reaction-picker button {
+  padding: 3px 4px;
+  border: 0;
+  background: transparent;
+}
+
+.xvr-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.xvr-reactions button.selected { border-color: rgba(217,180,93,.7); }
+.shiron-message { border-color: rgba(217,180,93,.38); }
+
+@media (max-width: 560px) {
+  .messenger-top { gap: 7px; padding: 11px; }
+  .xvr-compose select { max-width: 84px; }
+  .message-bubble { max-width: 94%; }
+  .xvr-messenger-tools button { flex: 1 1 42%; }
+}
+
+.xvr-compose-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid rgba(217,180,93,.13);
+  background: rgba(217,180,93,.045);
+}
+
+.xvr-compose-context > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.xvr-compose-context b { color: #e6c77f; font-size: 12px; }
+.xvr-compose-context small { color: #aaa395; font-size: 11px; overflow-wrap: anywhere; }
+.xvr-compose-context > button {
+  flex: 0 0 auto;
+  border: 0;
+  color: #d9c9a3;
+  background: transparent;
+  cursor: pointer;
+}
+
+.xvr-search {
+  display: flex;
+  gap: 8px;
+  padding: 9px 14px;
+  border-bottom: 1px solid rgba(217,180,93,.12);
+  background: rgba(0,0,0,.16);
+}
+
+.xvr-search input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid rgba(217,180,93,.2);
+  border-radius: 9px;
+  padding: 8px 10px;
+  color: #f2eee4;
+  background: rgba(255,255,255,.04);
+  font: inherit;
+}
+
+.xvr-search button {
+  border: 1px solid rgba(217,180,93,.18);
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: #e8d5a7;
+  background: rgba(217,180,93,.07);
+  cursor: pointer;
+}
+
+.xvr-compose-emojis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+  border-top: 1px solid rgba(217,180,93,.12);
+  background: rgba(12,15,14,.96);
+}
+
+.xvr-compose-emojis:not(.xvr-messenger-tools) button {
+  border: 0;
+  border-radius: 8px;
+  padding: 5px 7px;
+  background: rgba(255,255,255,.045);
+  cursor: pointer;
+}
+
+.xvr-unread {
+  align-self: center;
+  margin: 8px;
+  border: 1px solid rgba(217,180,93,.4);
+  border-radius: 999px;
+  padding: 7px 14px;
+  color: #f3dfae;
+  background: #272216;
+  cursor: pointer;
+}
+
+.xvr-reply-preview {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0;
+  padding: 7px 9px;
+  border-inline-start: 2px solid #caa65a;
+  border-radius: 6px;
+  background: rgba(0,0,0,.16);
+}
+
+.xvr-reply-preview b { color: #e6c77f; font-size: 11px; }
+.xvr-reply-preview span { color: #b8b2a6; font-size: 11px; }
+
+.xvr-poll-builder-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.xvr-compose textarea { resize: vertical; }
