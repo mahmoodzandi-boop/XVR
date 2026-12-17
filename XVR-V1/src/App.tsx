@@ -24,9 +24,10 @@ import CoachPanel from './components/CoachPanel'
 import StatCard from './components/StatCard'
 import Icon from './components/Icons'
 
-const APP_VERSION = '1.2.1'
+const APP_VERSION = '3.2.0'
 const API = '/api'
 const POLL_INTERVAL = 30000
+const API_TIMEOUT_MS = 15000
 const MAX_ACTIVITY_ITEMS = 80
 
 const nav = [
@@ -48,6 +49,57 @@ const nav = [
 
 type SyncStatus = 'checking' | 'online' | 'offline' | 'syncing'
 
+type ApiPayload = {
+  error?: string
+  data?: AppData | null
+  revision?: number
+  user?: User | null
+  created?: boolean
+  conflict?: boolean
+  [key: string]: unknown
+}
+
+class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly payload: ApiPayload
+  ) {
+    super(message)
+    this.name = 'ApiRequestError'
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isValidAppData(value: unknown): value is AppData {
+  if (!isRecord(value)) return false
+
+  const requiredArrays = [
+    'players', 'trainings', 'matches', 'payments', 'announcements',
+    'videos', 'equipment', 'tactics', 'activities'
+  ] as const
+
+  return requiredArrays.every(key => Array.isArray(value[key])) &&
+    isRecord(value.club)
+}
+
+function isValidUser(value: unknown): value is User {
+  if (!isRecord(value)) return false
+
+  return typeof value.id === 'string' && value.id.length > 0 &&
+    typeof value.name === 'string' && value.name.length > 0 &&
+    ['admin', 'coach', 'captain', 'player'].includes(String(value.role))
+}
+
+function safeRevision(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : fallback
+}
+
 type SearchResult = {
   id: string
   title: string
@@ -66,33 +118,48 @@ async function apiRequest(
   path: string,
   token: string,
   options: RequestInit = {}
-) {
-  const response = await fetch(`${API}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      ...options.headers
-    },
-    cache: 'no-store'
-  })
+): Promise<ApiPayload> {
+  const controller = new AbortController()
+  const timeoutId = window.setTimeout(
+    () => controller.abort(),
+    API_TIMEOUT_MS
+  )
 
-  const result = await response.json().catch(() => ({}))
-
-  if (!response.ok) {
-    const error = new Error(
-      result?.error || `خطای ارتباط با سرور (${response.status})`
-    )
-
-    Object.assign(error, {
-      status: response.status,
-      result
+  try {
+    const response = await fetch(`${API}${path}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        ...options.headers
+      },
+      signal: controller.signal,
+      cache: 'no-store'
     })
 
-    throw error
-  }
+    const rawPayload: unknown = await response.json().catch(() => null)
+    const result: ApiPayload = isRecord(rawPayload)
+      ? rawPayload as ApiPayload
+      : {}
 
-  return result
+    if (!response.ok) {
+      const message = typeof result.error === 'string'
+        ? result.error
+        : `خطای ارتباط با سرور (${response.status})`
+
+      throw new ApiRequestError(message, response.status, result)
+    }
+
+    return result
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error('پاسخ سرور در زمان مقرر دریافت نشد. اتصال را بررسی و دوباره تلاش کن.')
+    }
+
+    throw error
+  } finally {
+    window.clearTimeout(timeoutId)
+  }
 }
 
 function createId() {
@@ -107,7 +174,7 @@ function isPrivileged(user: User | null) {
     (
       user.role === 'coach' ||
       user.role === 'admin' ||
-      (user as any).isOwner === true
+      user.isOwner === true
     )
   )
 }
@@ -134,7 +201,6 @@ function buildSearchResults(
   allowedModules: string[]
 ): SearchResult[] {
   const normalized = query.trim().toLocaleLowerCase('fa-IR')
-
   if (!normalized) return []
 
   const results: SearchResult[] = []
@@ -145,35 +211,30 @@ function buildSearchResults(
     { key: 'announcements', title: 'اطلاعیه', module: 'announcements' },
     { key: 'videos', title: 'ویدئو', module: 'videos' },
     { key: 'tactics', title: 'تاکتیک', module: 'tactics' }
-  ]
+  ] as const
 
   for (const collection of collections) {
     if (!allowedModules.includes(collection.module)) continue
 
-    const rows = (data as any)[collection.key]
-
-    if (!Array.isArray(rows)) continue
+    const rows = data[collection.key] as unknown[]
 
     for (const row of rows) {
-      const searchable = JSON.stringify(row).toLocaleLowerCase('fa-IR')
+      if (!isRecord(row)) continue
+
+      let searchable = ''
+      try {
+        searchable = JSON.stringify(row).toLocaleLowerCase('fa-IR')
+      } catch {
+        continue
+      }
 
       if (!searchable.includes(normalized)) continue
 
-      const title =
-        row.name ||
-        row.title ||
-        row.opponent ||
-        row.id ||
-        collection.title
-
-      const description =
-        row.nickname ||
-        row.date ||
-        row.venue ||
-        collection.title
+      const title = row.name || row.title || row.opponent || row.id || collection.title
+      const description = row.nickname || row.date || row.venue || collection.title
 
       results.push({
-        id: `${collection.key}-${row.id || results.length}`,
+        id: `${collection.key}-${String(row.id || results.length)}`,
         title: String(title),
         description: String(description),
         module: collection.module
@@ -184,6 +245,24 @@ function buildSearchResults(
   }
 
   return results
+}
+
+function parseEventDate(dateValue: string, timeValue?: string): Date | null {
+  const rawDate = String(dateValue || '').trim()
+  if (!rawDate) return null
+
+  const normalizedDate = rawDate.replace(/[۰-۹]/g, digit =>
+    String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
+  ).replace(/[٠-٩]/g, digit =>
+    String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))
+  )
+
+  const dateText = normalizedDate.includes('T') || normalizedDate.includes(' ')
+    ? normalizedDate
+    : `${normalizedDate}T${/^\d{1,2}:\d{2}/.test(timeValue || '') ? timeValue : '00:00'}`
+
+  const parsed = new Date(dateText)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
 }
 
 export default function App() {
@@ -207,6 +286,8 @@ export default function App() {
   const dataRef = useRef(data)
   const userRef = useRef(user)
   const syncingRef = useRef(false)
+  const pendingWritesRef = useRef(0)
+  const lastNotifiedRevisionRef = useRef(0)
   const noticeTimeoutRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -245,52 +326,50 @@ export default function App() {
   )
 
   const applyRemoteData = useCallback((remoteData: AppData, revision: number) => {
-    if (!mountedRef.current) return
+    if (!mountedRef.current || !isValidAppData(remoteData)) return false
 
-    revisionRef.current = revision
+    const nextRevision = safeRevision(revision, revisionRef.current)
+    // Responses that arrive late must never overwrite a newer confirmed snapshot.
+    if (nextRevision < revisionRef.current) return false
+
+    revisionRef.current = nextRevision
     dataRef.current = remoteData
     setData(remoteData)
     saveData(remoteData)
     setLastSync(new Date())
+    return true
   }, [])
 
   const refreshRemoteData = useCallback(async () => {
     const token = getToken()
-
-    if (!token) {
-      throw new Error('نشست کاربری معتبر نیست.')
-    }
+    if (!token) throw new Error('نشست کاربری معتبر نیست.')
 
     const result = await apiRequest('/data', token)
+    const revision = safeRevision(result.revision, revisionRef.current)
 
-    if (result.data) {
-      applyRemoteData(
-        result.data as AppData,
-        Number(result.revision || 0)
-      )
-
-      return true
+    if (result.data === null || result.data === undefined) {
+      revisionRef.current = Math.max(revisionRef.current, revision)
+      return false
     }
 
-    revisionRef.current = Number(result.revision || 0)
-    return false
+    if (!isValidAppData(result.data)) {
+      throw new Error('ساختار اطلاعات دریافتی از سرور معتبر نیست.')
+    }
+
+    return applyRemoteData(result.data, revision)
   }, [applyRemoteData])
 
   const initializeRemoteData = useCallback(async (currentUser: User) => {
     const token = getToken()
-
-    if (!token) {
-      throw new Error('توکن ورود پیدا نشد.')
-    }
+    if (!token) throw new Error('توکن ورود پیدا نشد.')
 
     const existing = await apiRequest('/data', token)
 
-    if (existing.data) {
+    if (isValidAppData(existing.data)) {
       applyRemoteData(
-        existing.data as AppData,
-        Number(existing.revision || 0)
+        existing.data,
+        safeRevision(existing.revision, 0)
       )
-
       return
     }
 
@@ -302,13 +381,18 @@ export default function App() {
 
     const created = await apiRequest('/data', token, {
       method: 'POST',
-      body: JSON.stringify({
-        data: dataRef.current
-      })
+      body: JSON.stringify({ data: dataRef.current })
     })
 
-    revisionRef.current = Number(created.revision || 1)
-    setLastSync(new Date())
+    if (isValidAppData(created.data)) {
+      applyRemoteData(
+        created.data,
+        safeRevision(created.revision, 1)
+      )
+    } else {
+      revisionRef.current = safeRevision(created.revision, 1)
+      setLastSync(new Date())
+    }
   }, [applyRemoteData])
 
   const validateAndLoadSession = useCallback(async () => {
@@ -330,14 +414,15 @@ export default function App() {
 
       const session = await apiRequest('/session', token)
 
-      if (!session.user) {
-        throw new Error('نشست کاربری معتبر نیست.')
+      if (!isValidUser(session.user)) {
+        throw new Error('پاسخ نشست کاربری از سرور معتبر نیست.')
       }
 
       if (!mountedRef.current) return
 
-      setUser(session.user as User)
-      await initializeRemoteData(session.user as User)
+      setUser(session.user)
+      userRef.current = session.user
+      await initializeRemoteData(session.user)
 
       if (mountedRef.current) {
         setSyncStatus('online')
@@ -347,11 +432,21 @@ export default function App() {
 
       if (!mountedRef.current) return
 
-      setSession(null)
-      setToken(null)
-      setUser(null)
+      if (error instanceof ApiRequestError && error.status === 401) {
+        setSession(null)
+        setToken(null)
+        userRef.current = null
+        setUser(null)
+        setSyncStatus('offline')
+        showNotice('نشست کاربری معتبر نیست؛ دوباره وارد حساب شو.')
+        return
+      }
+
+      // A temporary outage must not erase a valid local session or its cached view.
+      setUser(savedUser)
+      userRef.current = savedUser
       setSyncStatus('offline')
-      showNotice('ارتباط با سرور برقرار نشد. دوباره وارد حساب شوید.')
+      showNotice('سرور فعلاً در دسترس نیست؛ اطلاعات ذخیره‌شده نمایش داده می‌شود.')
     }
   }, [initializeRemoteData, showNotice])
 
@@ -372,11 +467,14 @@ export default function App() {
     saveData(data)
   }, [data])
 
-  const update = useCallback((key: keyof AppData, rows: any) => {
-    setData(old => ({
-      ...old,
-      [key]: rows
-    }))
+  const update = useCallback((key: keyof AppData, value: AppData[keyof AppData]) => {
+    const next = {
+      ...dataRef.current,
+      [key]: value
+    } as AppData
+
+    dataRef.current = next
+    setData(next)
   }, [])
 
   const onSyncData = useCallback(
@@ -384,20 +482,16 @@ export default function App() {
       key: keyof AppData,
       value: AppData[keyof AppData]
     ): Promise<void> => {
+      pendingWritesRef.current += 1
+      if (mountedRef.current) setSyncStatus('syncing')
+
       const task = syncQueueRef.current.then(async () => {
-        const token = getToken()
-
-        if (!token) {
-          throw new Error('توکن ورود موجود نیست.')
-        }
-
         syncingRef.current = true
 
-        if (mountedRef.current) {
-          setSyncStatus('syncing')
-        }
-
         try {
+          const token = getToken()
+          if (!token) throw new Error('توکن ورود موجود نیست.')
+
           const result = await apiRequest('/data', token, {
             method: 'PATCH',
             body: JSON.stringify({
@@ -407,40 +501,64 @@ export default function App() {
             })
           })
 
-          revisionRef.current = Number(
-            result.revision ?? revisionRef.current + 1
+          const nextRevision = safeRevision(
+            result.revision,
+            revisionRef.current + 1
           )
 
-          setLastSync(new Date())
+          if (nextRevision >= revisionRef.current) {
+            revisionRef.current = nextRevision
+          }
 
-          if (mountedRef.current) {
+          if (isValidAppData(result.data)) {
+            applyRemoteData(result.data, nextRevision)
+          } else if (mountedRef.current) {
+            setLastSync(new Date())
+          }
+
+          if (mountedRef.current && pendingWritesRef.current <= 1) {
             setSyncStatus('online')
           }
-        } catch (error: any) {
-          if (error?.status === 409) {
-            const remote = error.result
-
-            if (remote?.data) {
+        } catch (error) {
+          if (error instanceof ApiRequestError && error.status === 409) {
+            if (isValidAppData(error.payload.data)) {
               applyRemoteData(
-                remote.data as AppData,
-                Number(remote.revision || 0)
+                error.payload.data,
+                safeRevision(error.payload.revision, revisionRef.current)
               )
             } else {
               await refreshRemoteData()
             }
+
+            if (mountedRef.current) setSyncStatus('online')
 
             throw new Error(
               'اطلاعات توسط کاربر دیگری تغییر کرده است. نسخه تازه دریافت شد؛ تغییر خود را دوباره ثبت کن.'
             )
           }
 
-          if (mountedRef.current) {
-            setSyncStatus('offline')
+          if (error instanceof ApiRequestError && error.status === 401) {
+            setSession(null)
+            setToken(null)
+            userRef.current = null
+            if (mountedRef.current) {
+              setUser(null)
+              setSyncStatus('offline')
+              showNotice('نشست کاربری پایان یافته است؛ دوباره وارد حساب شو.')
+            }
+          } else if (mountedRef.current) {
+            // A 4xx response still proves the server is reachable.
+            setSyncStatus(
+              error instanceof ApiRequestError && error.status < 500 && navigator.onLine
+                ? 'online'
+                : 'offline'
+            )
           }
 
           throw error
         } finally {
-          syncingRef.current = false
+          pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1)
+          syncingRef.current = pendingWritesRef.current > 0
         }
       })
 
@@ -451,7 +569,7 @@ export default function App() {
 
       return task
     },
-    [applyRemoteData, refreshRemoteData]
+    [applyRemoteData, refreshRemoteData, showNotice]
   )
 
   const addActivity = useCallback(
@@ -459,7 +577,9 @@ export default function App() {
       const activity = {
         id: createId(),
         text,
-        date: new Date().toISOString()
+        date: new Date().toISOString(),
+        actorId: userRef.current?.id,
+        category: 'system'
       }
 
       const next = [
@@ -469,11 +589,6 @@ export default function App() {
 
       try {
         await onSyncData('activities', next)
-
-        setData(old => ({
-          ...old,
-          activities: next
-        }))
       } catch (error) {
         console.error('Activity sync failed:', error)
         showNotice('فعالیت ثبت نشد؛ اتصال سرور را بررسی کن.')
@@ -571,15 +686,16 @@ export default function App() {
         })
       })
 
-      revisionRef.current = Number(
-        result.revision ?? revisionRef.current + 1
+      const restoredRevision = safeRevision(
+        result.revision,
+        revisionRef.current + 1
       )
+      const restoredData = isValidAppData(result.data)
+        ? result.data
+        : next
 
-      dataRef.current = next
-      setData(next)
-      saveData(next)
+      applyRemoteData(restoredData, restoredRevision)
       setSyncStatus('online')
-      setLastSync(new Date())
 
       showNotice(
         'نسخه پشتیبان در سرور ثبت شد. تغییرات برای کاربران متصل منتشر می‌شود.'
@@ -595,12 +711,11 @@ export default function App() {
     }
   }
 
-  // اتصال زنده، تلاش مجدد و دریافت پشتیبان دوره‌ای
+  // اتصال زنده، بازیابی خودکار و همگام‌سازی سبک در پس‌زمینه
   useEffect(() => {
     if (!user) return
 
     const token = getToken()
-
     if (!token) return
 
     let socket: WebSocket | null = null
@@ -608,12 +723,62 @@ export default function App() {
     let pollTimer: number | null = null
     let reconnectDelay = 1500
     let stopped = false
+    let refreshInFlight = false
+
+    const refreshSafely = async () => {
+      if (
+        stopped ||
+        refreshInFlight ||
+        pendingWritesRef.current > 0 ||
+        !navigator.onLine ||
+        document.visibilityState === 'hidden'
+      ) return
+
+      refreshInFlight = true
+      try {
+        await refreshRemoteData()
+        if (mountedRef.current && pendingWritesRef.current === 0) {
+          setSyncStatus('online')
+        }
+      } catch (error) {
+        if (error instanceof ApiRequestError && error.status === 401) {
+          setSession(null)
+          setToken(null)
+          userRef.current = null
+          if (mountedRef.current) {
+            setUser(null)
+            setSyncStatus('offline')
+            showNotice('نشست کاربری پایان یافته است؛ دوباره وارد حساب شو.')
+          }
+        } else if (mountedRef.current) {
+          setSyncStatus('offline')
+        }
+        console.warn('XVR background refresh failed:', error)
+      } finally {
+        refreshInFlight = false
+      }
+    }
+
+    const scheduleReconnect = () => {
+      if (stopped || reconnectTimer !== null || !navigator.onLine) return
+
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null
+        connect()
+      }, reconnectDelay)
+
+      reconnectDelay = Math.min(reconnectDelay * 2, 30000)
+    }
 
     const connect = () => {
-      if (stopped) return
+      if (stopped || !navigator.onLine) return
 
-      const protocol =
-        location.protocol === 'https:' ? 'wss:' : 'ws:'
+      if (socket && (
+        socket.readyState === WebSocket.CONNECTING ||
+        socket.readyState === WebSocket.OPEN
+      )) return
+
+      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
 
       try {
         socket = new WebSocket(
@@ -627,119 +792,117 @@ export default function App() {
 
       socket.onopen = () => {
         reconnectDelay = 1500
-
-        if (mountedRef.current) {
-          setSyncStatus(current =>
-            current === 'syncing' ? current : 'online'
-          )
+        if (mountedRef.current && pendingWritesRef.current === 0) {
+          setSyncStatus('online')
         }
+        void refreshSafely()
       }
 
       socket.onmessage = event => {
         try {
-          const message = JSON.parse(event.data)
+          const message: unknown = JSON.parse(String(event.data))
+          if (!isRecord(message) || message.type !== 'data_updated') return
 
-          if (message.type === 'data_updated') {
-            addNotification(
-              'اطلاعات باشگاه به‌روزرسانی شد',
-              'تغییرات جدیدی از سمت سرور دریافت شده است.'
-            )
+          const remoteRevision = safeRevision(message.revision, -1)
+          if (remoteRevision <= revisionRef.current) return
 
-            void syncQueueRef.current.then(async () => {
-              try {
-                await refreshRemoteData()
+          const updatedBy = typeof message.updatedBy === 'string'
+            ? message.updatedBy
+            : ''
 
-                if (mountedRef.current) {
-                  setSyncStatus('online')
-                }
-              } catch (error) {
-                console.error('Remote update refresh failed:', error)
-
-                if (mountedRef.current) {
-                  setSyncStatus('offline')
-                }
-              }
-            })
+          if (updatedBy && updatedBy !== userRef.current?.name) {
+            if (remoteRevision > lastNotifiedRevisionRef.current) {
+              lastNotifiedRevisionRef.current = remoteRevision
+              addNotification(
+                'اطلاعات باشگاه به‌روزرسانی شد',
+                `تغییر جدیدی توسط ${updatedBy} ثبت شده است.`
+              )
+            }
           }
+
+          void refreshSafely()
         } catch (error) {
-          console.warn(
-            'WebSocket message could not be parsed:',
-            error
-          )
+          console.warn('WebSocket message could not be parsed:', error)
         }
       }
 
       socket.onerror = () => {
-        if (mountedRef.current) {
+        if (mountedRef.current && pendingWritesRef.current === 0) {
           setSyncStatus('offline')
         }
       }
 
       socket.onclose = () => {
-        if (mountedRef.current) {
+        if (mountedRef.current && pendingWritesRef.current === 0) {
           setSyncStatus('offline')
         }
-
         scheduleReconnect()
       }
     }
 
-    const scheduleReconnect = () => {
-      if (stopped || reconnectTimer !== null) return
+    const handleOnline = () => {
+      if (mountedRef.current) setSyncStatus('checking')
+      if (socket && socket.readyState !== WebSocket.CLOSED) socket.close()
+      socket = null
+      connect()
+      void refreshSafely()
+    }
 
-      reconnectTimer = window.setTimeout(() => {
-        reconnectTimer = null
-        connect()
-      }, reconnectDelay)
+    const handleOffline = () => {
+      if (mountedRef.current) setSyncStatus('offline')
+    }
 
-      reconnectDelay = Math.min(reconnectDelay * 2, 30000)
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshSafely()
+        if (!socket || socket.readyState === WebSocket.CLOSED) connect()
+      }
     }
 
     connect()
-
-    pollTimer = window.setInterval(async () => {
-      if (stopped || syncingRef.current) return
-
-      try {
-        await refreshRemoteData()
-
-        if (
-          mountedRef.current &&
-          socket?.readyState !== WebSocket.OPEN
-        ) {
-          setSyncStatus('online')
-        }
-      } catch {
-        if (mountedRef.current) {
-          setSyncStatus('offline')
-        }
-      }
+    pollTimer = window.setInterval(() => {
+      void refreshSafely()
     }, POLL_INTERVAL)
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
       stopped = true
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+      document.removeEventListener('visibilitychange', handleVisibility)
 
-      if (reconnectTimer !== null) {
-        window.clearTimeout(reconnectTimer)
-      }
-
-      if (pollTimer !== null) {
-        window.clearInterval(pollTimer)
-      }
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer)
+      if (pollTimer !== null) window.clearInterval(pollTimer)
 
       if (socket) {
+        socket.onopen = null
+        socket.onmessage = null
+        socket.onerror = null
         socket.onclose = null
         socket.close()
       }
     }
-  }, [user, refreshRemoteData, addNotification])
+  }, [user, refreshRemoteData, addNotification, showNotice])
 
   // میانبرهای صفحه‌کلید
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      const editingText = target && (
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable
+      )
+
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setSearchOpen(true)
+        window.setTimeout(() => {
+          document.querySelector<HTMLInputElement>('.xvr-search')?.focus()
+        }, 0)
       }
 
       if (event.key === 'Escape') {
@@ -747,6 +910,7 @@ export default function App() {
         setNotificationsOpen(false)
         setMenu(false)
       }
+
     }
 
     window.addEventListener('keydown', handleKeyDown)
@@ -754,13 +918,13 @@ export default function App() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [])
+  }, [searchOpen, search])
 
   const allowed = useMemo(() => {
     return nav.filter(([id]) => {
       if (id === 'coach') return isPrivileged(user)
 
-      if (user && (user as any).isOwner === true) {
+      if (user && user.isOwner === true) {
         return true
       }
 
@@ -917,6 +1081,25 @@ export default function App() {
           color:#cba344;
           margin:4px 5px 10px;
         }
+        .xvr-notification-heading {
+          display:flex;
+          align-items:center;
+          justify-content:space-between;
+          gap:12px;
+        }
+        .xvr-clear-notifications {
+          border:0;
+          padding:4px 7px;
+          border-radius:7px;
+          color:#d8b766;
+          background:rgba(212,175,55,.08);
+          font:inherit;
+          font-size:10px;
+          cursor:pointer;
+        }
+        .xvr-clear-notifications:hover {
+          background:rgba(212,175,55,.16);
+        }
         .xvr-search-result,.xvr-notification {
           display:block;
           width:100%;
@@ -931,6 +1114,13 @@ export default function App() {
         }
         .xvr-search-result:hover,.xvr-notification:hover {
           background:rgba(212,175,55,.09);
+        }
+        .xvr-search-result:focus-visible,
+        .xvr-icon-action:focus-visible,
+        .xvr-clear-notifications:focus-visible,
+        .xvr-quick-links button:focus-visible {
+          outline:2px solid #e6c36f;
+          outline-offset:3px;
         }
         .xvr-search-result b,.xvr-notification b {
           display:block;
@@ -1116,12 +1306,25 @@ export default function App() {
                 onFocus={() => setSearchOpen(true)}
                 placeholder="جست‌وجو... (Ctrl + K)"
                 aria-label="جست‌وجوی سراسری"
+                aria-expanded={searchOpen && Boolean(search.trim())}
+                aria-controls="xvr-search-results"
+                onKeyDown={event => {
+                  if (event.key === 'Escape') {
+                    setSearchOpen(false)
+                    setSearch('')
+                  }
+                  if (event.key === 'Enter' && searchResults[0]) {
+                    setActive(searchResults[0].module)
+                    setSearch('')
+                    setSearchOpen(false)
+                  }
+                }}
               />
 
               {searchOpen && search.trim() && (
-                <div className="xvr-popover">
+                <div className="xvr-popover" id="xvr-search-results" role="listbox" aria-label="نتایج جست‌وجو">
                   <div className="xvr-popover-title">
-                    نتایج جست‌وجو
+                    نتایج جست‌وجو · {searchResults.length.toLocaleString('fa-IR')}
                   </div>
 
                   {searchResults.length ? (
@@ -1166,8 +1369,20 @@ export default function App() {
 
                 {notificationsOpen && (
                   <div className="xvr-popover">
-                    <div className="xvr-popover-title">
-                      مرکز اعلان‌ها
+                    <div className="xvr-popover-title xvr-notification-heading">
+                      <span>مرکز اعلان‌ها</span>
+                      {notifications.length > 0 && (
+                        <button
+                          type="button"
+                          className="xvr-clear-notifications"
+                          onClick={() => {
+                            setNotifications([])
+                            setUnreadCount(0)
+                          }}
+                        >
+                          پاک‌سازی
+                        </button>
+                      )}
                     </div>
 
                     {notifications.length ? (
@@ -1266,28 +1481,51 @@ function Dashboard({
     ? data.players.filter(player => player.id === user.playerId)
     : data.players
 
-  const upcoming = [
-    ...data.trainings.map(training => ({
-      ...training,
-      kindLabel: 'تمرین',
-      sortDate: training.date
-    })),
-    ...data.matches.map(match => ({
-      ...match,
-      title: `مسابقه با ${match.opponent}`,
-      time: '—',
-      location: match.venue,
-      kindLabel: 'مسابقه',
-      sortDate: match.date
-    }))
+  const todayStart = new Date()
+  todayStart.setHours(0, 0, 0, 0)
+
+  const upcoming: Array<{
+    id: string
+    title: string
+    date: string
+    time: string
+    location: string
+    kindLabel: string
+    sortDate: string
+    sortAt: number
+  }> = [
+    ...data.trainings
+      .filter(training => !training.cancelled)
+      .map(training => ({
+        id: training.id,
+        title: training.title,
+        date: training.date,
+        time: training.time || '—',
+        location: training.location,
+        kindLabel: 'تمرین',
+        sortDate: training.date,
+        sortAt: parseEventDate(training.date, training.time)?.getTime() ?? 0
+      })),
+    ...data.matches
+      .filter(match => match.status !== 'لغوشده')
+      .map(match => ({
+        id: match.id,
+        title: `مسابقه با ${match.opponent}`,
+        date: match.date,
+        time: match.startTime || '—',
+        location: match.venue,
+        kindLabel: 'مسابقه',
+        sortDate: match.date,
+        sortAt: parseEventDate(match.date, match.startTime)?.getTime() ?? 0
+      }))
   ]
-    .filter(item => item.sortDate)
-    .sort((a, b) => a.sortDate.localeCompare(b.sortDate))
+    .filter(item => item.sortAt >= todayStart.getTime())
+    .sort((a, b) => a.sortAt - b.sortAt)
     .slice(0, 4)
 
   const nextEvent = upcoming[0]
   const nextEventDate = nextEvent
-    ? new Date(`${nextEvent.sortDate}T00:00:00`)
+    ? new Date(nextEvent.sortAt)
     : null
 
   const daysUntilNext = nextEventDate
@@ -1314,7 +1552,7 @@ function Dashboard({
       : 'به مرکز فرماندهی ورجا خوش آمدی.'
 
   const roleTitle =
-    (user as any).isOwner === true
+    user.isOwner === true
       ? 'مدیر و مالک باشگاه'
       : roleLabel(user.role)
 
@@ -1397,9 +1635,9 @@ function Dashboard({
       <div className="stat-grid">
         {can(user, 'players') && (
           <StatCard
-            label="بازیکنان ثبت‌شده"
+            label={isPlayer ? 'پروفایل من' : 'بازیکنان ثبت‌شده'}
             value={visiblePlayers.length}
-            sub={`${activePlayers} بازیکن فعال`}
+            sub={isPlayer ? 'حساب بازیکن' : `${activePlayers} بازیکن فعال`}
             icon="♟"
           />
         )}
@@ -1418,7 +1656,56 @@ function Dashboard({
           icon="🏆"
         />
 
-        {!isPlayer && (
+        {isPlayer && user.playerId && (() => {
+          const now = Date.now()
+          const recordedTrainings = data.trainings.filter(training => {
+            if (training.cancelled) return false
+            const sessionDate = parseEventDate(training.date, training.time)
+            return sessionDate !== null && sessionDate.getTime() <= now
+          })
+          const attended = recordedTrainings.filter(training =>
+            training.attendance.includes(user.playerId as string)
+          ).length
+          const attendanceValue = recordedTrainings.length
+            ? `${Math.round((attended / recordedTrainings.length) * 100).toLocaleString('fa-IR')}٪`
+            : '—'
+          const ownPlayer = data.players.find(player => player.id === user.playerId)
+
+          return (
+            <>
+              <StatCard
+                label="حضور در تمرین‌ها"
+                value={attendanceValue}
+                sub={recordedTrainings.length
+                  ? `${attended.toLocaleString('fa-IR')} از ${recordedTrainings.length.toLocaleString('fa-IR')} جلسه`
+                  : 'هنوز سابقه‌ای ثبت نشده'}
+                icon="◉"
+              />
+              <StatCard
+                label="گل‌های ثبت‌شده"
+                value={typeof ownPlayer?.totalGoals === 'number'
+                  ? ownPlayer.totalGoals.toLocaleString('fa-IR')
+                  : '—'}
+                sub={typeof ownPlayer?.totalGoals === 'number'
+                  ? 'آمار ثبت‌شده بازیکن'
+                  : 'هنوز آماری ثبت نشده'}
+                icon="⚽"
+              />
+              <StatCard
+                label="پاس گل‌ها"
+                value={typeof ownPlayer?.totalAssists === 'number'
+                  ? ownPlayer.totalAssists.toLocaleString('fa-IR')
+                  : '—'}
+                sub={typeof ownPlayer?.totalAssists === 'number'
+                  ? 'آمار ثبت‌شده بازیکن'
+                  : 'هنوز آماری ثبت نشده'}
+                icon="↗"
+              />
+            </>
+          )
+        })()}
+
+        {privileged && (
           <StatCard
             label="مطالبات معوق"
             value={data.payments
@@ -1445,28 +1732,24 @@ function Dashboard({
           </div>
 
           {upcoming.length ? (
-            upcoming.map((item: any) => (
+            upcoming.map(item => (
               <div className="schedule-row" key={item.id}>
                 <div className="date-tile">
                   <b>
-                    {new Date(
-                      item.sortDate + 'T00:00:00'
-                    ).toLocaleDateString('fa-IR', {
+                    {new Date(item.sortAt).toLocaleDateString('fa-IR', {
                       day: '2-digit'
                     })}
                   </b>
 
                   <small>
-                    {new Date(
-                      item.sortDate + 'T00:00:00'
-                    ).toLocaleDateString('fa-IR', {
+                    {new Date(item.sortAt).toLocaleDateString('fa-IR', {
                       month: 'short'
                     })}
                   </small>
                 </div>
 
                 <div className="schedule-info">
-                  <b>{item.title ?? item.opponent}</b>
+                  <b>{item.title}</b>
                   <small>
                     {item.kindLabel} · {item.location || 'محل اعلام نشده'}
                   </small>
@@ -1533,7 +1816,7 @@ function Dashboard({
               </div>
 
               <h3>
-                {nextEvent.title || nextEvent.opponent}
+                {nextEvent.title}
               </h3>
 
               <div className="event-countdown">
@@ -1641,7 +1924,7 @@ function allowedQuickLinks(user: User) {
   }
 
   return links.filter(link => {
-    if ((user as any).isOwner === true) return true
+    if (user.isOwner === true) return true
     return can(user, link.id)
   })
 }
