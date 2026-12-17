@@ -123,73 +123,184 @@ function drawScene(
   away: Actor[],
   ball: Point,
   width: number,
-  height: number
+  height: number,
+  marks: Mark[] = []
 ) {
   ctx.clearRect(0, 0, width, height)
 
-  ctx.fillStyle = '#17452f'
+  const turf = ctx.createLinearGradient(0, 0, width, height)
+  turf.addColorStop(0, '#1b6845')
+  turf.addColorStop(0.5, '#124b34')
+  turf.addColorStop(1, '#0d3b2a')
+  ctx.fillStyle = turf
   ctx.fillRect(0, 0, width, height)
 
-  for (let i = 0; i < 10; i++) {
-    ctx.fillStyle = i % 2 ? '#194a33' : '#17432e'
-    ctx.fillRect(0, i * height / 10, width, height / 10)
+  const stripeHeight = height / 12
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = i % 2 === 0
+      ? 'rgba(255,255,255,.025)'
+      : 'rgba(0,0,0,.055)'
+    ctx.fillRect(0, i * stripeHeight, width, stripeHeight)
   }
 
-  ctx.strokeStyle = 'rgba(255,255,255,.8)'
-  ctx.lineWidth = 3
-  ctx.strokeRect(4, 4, width - 8, height - 8)
+  const margin = Math.max(12, width * 0.012)
+  const lineWidth = Math.max(2, width * 0.0018)
+  ctx.save()
+  ctx.strokeStyle = 'rgba(238,255,244,.82)'
+  ctx.lineWidth = lineWidth
+  ctx.shadowColor = 'rgba(0,0,0,.18)'
+  ctx.shadowBlur = 8
+  ctx.strokeRect(margin, margin, width - margin * 2, height - margin * 2)
 
   ctx.beginPath()
-  ctx.moveTo(width / 2, 4)
-  ctx.lineTo(width / 2, height - 4)
+  ctx.moveTo(width / 2, margin)
+  ctx.lineTo(width / 2, height - margin)
   ctx.stroke()
 
   ctx.beginPath()
-  ctx.arc(width / 2, height / 2, height * .13, 0, Math.PI * 2)
+  ctx.arc(width / 2, height / 2, height * 0.135, 0, Math.PI * 2)
   ctx.stroke()
 
-  ctx.strokeRect(width * .32, 4, width * .36, height * .14)
-  ctx.strokeRect(width * .32, height * .86, width * .36, height * .14)
+  ctx.beginPath()
+  ctx.arc(width / 2, height / 2, Math.max(4, height * 0.009), 0, Math.PI * 2)
+  ctx.fillStyle = 'rgba(255,255,255,.9)'
+  ctx.fill()
 
-  const drawActor = (actor: Actor, color: string) => {
-    const x = actor.x / 100 * width
-    const y = actor.y / 100 * height
+  const areaWidth = width * 0.16
+  const areaHeight = height * 0.46
+  ctx.strokeRect(margin, (height - areaHeight) / 2, areaWidth, areaHeight)
+  ctx.strokeRect(width - margin - areaWidth, (height - areaHeight) / 2, areaWidth, areaHeight)
 
-    ctx.beginPath()
-    ctx.arc(x, y, 22, 0, Math.PI * 2)
+  const goalWidth = Math.max(13, width * 0.016)
+  const goalHeight = height * 0.17
+  ctx.strokeRect(0, (height - goalHeight) / 2, goalWidth, goalHeight)
+  ctx.strokeRect(width - goalWidth, (height - goalHeight) / 2, goalWidth, goalHeight)
+  ctx.restore()
+
+  marks.forEach(mark => {
+    const x1 = mark.x1 / 100 * width
+    const y1 = mark.y1 / 100 * height
+    const x2 = mark.x2 / 100 * width
+    const y2 = mark.y2 / 100 * height
+    const color = mark.kind === 'pass'
+      ? '#ffe08a'
+      : mark.kind === 'run'
+        ? '#6fe2ff'
+        : '#f4f4ee'
+
+    ctx.save()
+    ctx.strokeStyle = color
     ctx.fillStyle = color
-    ctx.fill()
-    ctx.lineWidth = 4
-    ctx.strokeStyle = '#f1d28d'
+    ctx.lineWidth = Math.max(3, width * 0.0025)
+    ctx.lineCap = 'round'
+    ctx.setLineDash(mark.kind === 'run' ? [12, 9] : [])
+    ctx.shadowColor = color
+    ctx.shadowBlur = 10
+    ctx.beginPath()
+    ctx.moveTo(x1, y1)
+    ctx.lineTo(x2, y2)
     ctx.stroke()
 
-    ctx.fillStyle = '#fff'
-    ctx.font = 'bold 17px sans-serif'
+    const angle = Math.atan2(y2 - y1, x2 - x1)
+    const head = Math.max(12, width * 0.014)
+    ctx.setLineDash([])
+    ctx.beginPath()
+    ctx.moveTo(x2, y2)
+    ctx.lineTo(
+      x2 - head * Math.cos(angle - Math.PI / 6),
+      y2 - head * Math.sin(angle - Math.PI / 6)
+    )
+    ctx.lineTo(
+      x2 - head * Math.cos(angle + Math.PI / 6),
+      y2 - head * Math.sin(angle + Math.PI / 6)
+    )
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+  })
+
+  const drawActor = (actor: Actor, side: Side) => {
+    const x = actor.x / 100 * width
+    const y = actor.y / 100 * height
+    const radius = Math.max(18, height * 0.034)
+    const gradient = ctx.createLinearGradient(x - radius, y - radius, x + radius, y + radius)
+
+    if (side === 'home') {
+      gradient.addColorStop(0, '#f3d58f')
+      gradient.addColorStop(0.48, '#bd9140')
+      gradient.addColorStop(1, '#75501e')
+    } else {
+      gradient.addColorStop(0, '#ffaaa1')
+      gradient.addColorStop(0.5, '#bd4545')
+      gradient.addColorStop(1, '#702323')
+    }
+
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,.55)'
+    ctx.shadowBlur = radius * 0.8
+    ctx.shadowOffsetY = radius * 0.25
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, Math.PI * 2)
+    ctx.fillStyle = gradient
+    ctx.fill()
+    ctx.lineWidth = Math.max(3, radius * 0.13)
+    ctx.strokeStyle = side === 'home' ? '#ffe5a2' : '#ffd0c9'
+    ctx.stroke()
+    ctx.shadowBlur = 0
+    ctx.shadowOffsetY = 0
+    ctx.beginPath()
+    ctx.arc(x, y, radius * 0.72, 0, Math.PI * 2)
+    ctx.strokeStyle = 'rgba(22,16,8,.35)'
+    ctx.lineWidth = Math.max(1, radius * 0.055)
+    ctx.stroke()
+
+    ctx.fillStyle = '#fffdf7'
+    ctx.font = `900 ${Math.max(16, radius * 0.88)}px sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(actor.number), x, y)
+    ctx.fillText(String(actor.number), x, y + 1)
+
+    const label = actor.name || 'بازیکن'
+    ctx.font = `700 ${Math.max(11, height * 0.014)}px sans-serif`
+    const labelWidth = Math.min(width * 0.18, ctx.measureText(label).width + 18)
+    const labelY = y + radius + Math.max(13, height * 0.018)
+    ctx.fillStyle = 'rgba(5,10,8,.78)'
+    ctx.fillRect(x - labelWidth / 2, labelY - 10, labelWidth, Math.max(18, height * 0.025))
+    ctx.fillStyle = '#f8f5e9'
+    ctx.fillText(label, x, labelY)
+    ctx.restore()
   }
 
-  home.forEach(a => drawActor(a, '#b58c40'))
-  away.forEach(a => drawActor(a, '#bd4545'))
+  home.forEach(actor => drawActor(actor, 'home'))
+  away.forEach(actor => drawActor(actor, 'away'))
 
   const bx = ball.x / 100 * width
   const by = ball.y / 100 * height
+  const ballRadius = Math.max(8, height * 0.014)
 
+  ctx.save()
+  ctx.shadowColor = 'rgba(0,0,0,.6)'
+  ctx.shadowBlur = 12
+  ctx.shadowOffsetY = 3
   ctx.beginPath()
-  ctx.arc(bx, by, 11, 0, Math.PI * 2)
-  ctx.fillStyle = '#fff'
+  ctx.arc(bx, by, ballRadius, 0, Math.PI * 2)
+  const ballGradient = ctx.createRadialGradient(
+    bx - ballRadius * 0.35,
+    by - ballRadius * 0.4,
+    1,
+    bx,
+    by,
+    ballRadius
+  )
+  ballGradient.addColorStop(0, '#ffffff')
+  ballGradient.addColorStop(1, '#c9d0cc')
+  ctx.fillStyle = ballGradient
   ctx.fill()
-  ctx.lineWidth = 2
-  ctx.strokeStyle = '#222'
+  ctx.lineWidth = Math.max(2, ballRadius * 0.18)
+  ctx.strokeStyle = '#252a27'
   ctx.stroke()
-
-  ctx.beginPath()
-  ctx.arc(bx, by, 4, 0, Math.PI * 2)
-  ctx.fillStyle = '#222'
-  ctx.fill()
+  ctx.restore()
 }
-
 export default function TacticsStudio({
   players,
   tactics,
@@ -320,6 +431,9 @@ export default function TacticsStudio({
     }
 
     if (tool !== 'move') {
+      if (event.currentTarget.hasPointerCapture(event.pointerId) === false) {
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }
       setDrawingStart(point)
       setDrawingEnd(point)
     }
@@ -578,7 +692,7 @@ export default function TacticsStudio({
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    drawScene(ctx, home, away, ball, canvas.width, canvas.height)
+    drawScene(ctx, home, away, ball, canvas.width, canvas.height, marks)
 
     const link = document.createElement('a')
     link.download = `${name || 'XVR-tactic'}.png`
@@ -651,7 +765,7 @@ export default function TacticsStudio({
               y: interpolate(from.ball.y, to.ball.y, t)
             }
 
-            drawScene(ctx, h, a, b, canvas.width, canvas.height)
+            drawScene(ctx, h, a, b, canvas.width, canvas.height, marks)
 
             if (t < 1) requestAnimationFrame(render)
             else resolve()
@@ -691,71 +805,738 @@ export default function TacticsStudio({
   return (
     <section className="xvr-tactics" dir="rtl">
       <style>{`
-        .xvr-tactics{display:flex;flex-direction:column;gap:16px;color:var(--text,#eee);width:100%}
-        .xt-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-        .xt-head h2{margin:6px 0;font-size:22px}
-        .xt-head p,.xt-muted{font-size:12px;color:var(--muted,#999);line-height:1.8}
-        .xt-layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start}
-        .xt-card{background:var(--panel,rgba(255,255,255,.04));border:1px solid var(--border,rgba(255,255,255,.1));border-radius:13px;padding:13px;min-width:0}
-        .xt-card h3{font-size:14px;margin:0 0 12px}
-        .xt-card label{display:block;font-size:12px;color:var(--muted,#aaa);margin-bottom:6px}
-        .xt-card input,.xt-card select,.xt-card textarea{width:100%;box-sizing:border-box;background:var(--input,rgba(0,0,0,.2));color:inherit;border:1px solid var(--border,rgba(255,255,255,.15));border-radius:8px;padding:9px;font:inherit;font-size:12px;margin-bottom:10px}
-        .xt-card textarea{min-height:65px;resize:vertical}
-        .xt-side{display:flex;flex-direction:column;gap:12px}
-        .xt-btn{border:1px solid var(--border,rgba(255,255,255,.15));background:rgba(255,255,255,.05);color:inherit;border-radius:8px;padding:9px 11px;font:inherit;font-size:12px;cursor:pointer}
-        .xt-btn:disabled{opacity:.4;cursor:not-allowed}
-        .xt-primary{background:#bd9954;color:#17130b;border-color:#bd9954;font-weight:700}
-        .xt-danger{color:#ff9999}
-        .xt-actions{display:flex;gap:7px;flex-wrap:wrap}
-        .xt-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-        .xt-tool.active{border-color:#d0aa60;background:rgba(208,170,96,.15);color:#e7c77f}
-        .xt-court-wrap{background:#111914;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px;min-width:0}
-        .xt-court-head{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#ddd;font-size:12px;margin-bottom:10px}
-        .xt-court{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border:2px solid rgba(255,255,255,.7);border-radius:7px;background:repeating-linear-gradient(90deg,#17432f 0,#17432f 10%,#194a33 10%,#194a33 20%);touch-action:none;user-select:none}
-        .xt-court:before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:1px solid #ffffff88}
-        .xt-court:after{content:"";position:absolute;width:18%;aspect-ratio:1;border:1px solid #ffffff88;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%)}
-        .xt-box{position:absolute;width:15%;height:45%;top:27.5%;border:1px solid #ffffff99}
-        .xt-box.left{left:0;border-left:0}.xt-box.right{right:0;border-right:0}
-        .xt-goal{position:absolute;top:42%;height:16%;width:2%;border:2px solid #fff;background:#ffffff20}
-        .xt-goal.left{left:0;border-left:0}.xt-goal.right{right:0;border-right:0}
-        .xt-actor{position:absolute;z-index:4;transform:translate(-50%,-50%);width:39px;height:39px;border-radius:50%;border:2px solid #f1d28d;color:#fff;display:flex;align-items:center;justify-content:center;flex-direction:column;cursor:grab;box-shadow:0 3px 12px #0009;padding:0;touch-action:none;transition:left .85s ease,top .85s ease}
-        .xt-actor.home{background:#a27b35}.xt-actor.away{background:#a93434}
-        .xt-actor b{font-size:13px}.xt-actor small{font-size:8px;max-width:36px;overflow:hidden;white-space:nowrap}
-        .xt-ball{position:absolute;z-index:5;width:15px;height:15px;border-radius:50%;background:#fff;border:2px solid #222;transform:translate(-50%,-50%);box-shadow:0 2px 6px #0008;transition:left .85s linear,top .85s linear;pointer-events:none}
-        .xt-svg{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
-        .xt-legend{display:flex;gap:15px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:#ccc}
-        .xt-legend span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-left:5px;background:#a27b35}
-        .xt-legend .red:before{background:#a93434}.xt-legend .white:before{background:#fff}
-        .xt-frames{display:flex;flex-direction:column;gap:6px}
-        .xt-frame{display:flex;align-items:center;gap:5px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:8px;padding:7px;font-size:11px}
-        .xt-frame.active{border-color:#c5a15a;background:rgba(197,161,90,.12)}
-        .xt-frame span{flex:1}
-        .xt-frame button{border:0;background:transparent;color:inherit;cursor:pointer}
-        .xt-player-edit{display:flex;gap:5px;align-items:center;margin-bottom:7px}
-        .xt-player-edit input{margin:0;min-width:0}
-        .xt-player-edit .number{width:48px}
-        .xt-status{font-size:11px;color:#d9bd7a;margin-top:8px}
-        @media(max-width:850px){.xt-layout{grid-template-columns:1fr}.xt-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
-        @media(max-width:520px){.xt-side{grid-template-columns:1fr}.xt-actor{width:30px;height:30px}.xt-actor b{font-size:10px}.xt-actor small{font-size:7px}.xt-court-wrap{padding:6px}}
+        .xvr-tactics {
+          --xt-gold: #d9b45d;
+          --xt-gold-bright: #f7dfa0;
+          --xt-gold-deep: #92713a;
+          --xt-ink: #080a0a;
+          --xt-panel: rgba(17, 19, 19, .88);
+          --xt-panel-soft: rgba(255, 255, 255, .035);
+          --xt-line: rgba(217, 180, 93, .17);
+          --xt-text: #f2eee4;
+          --xt-muted: #9b978d;
+          position: relative;
+          isolation: isolate;
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+          width: 100%;
+          min-width: 0;
+          color: var(--xt-text);
+          color-scheme: dark;
+          font-family: inherit;
+        }
+        .xvr-tactics,
+        .xvr-tactics * { box-sizing: border-box; }
+        .xvr-tactics::before,
+        .xvr-tactics::after {
+          content: "";
+          position: absolute;
+          z-index: -1;
+          pointer-events: none;
+        }
+        .xvr-tactics::before {
+          width: min(70vw, 620px);
+          height: 360px;
+          top: -90px;
+          right: -90px;
+          border-radius: 50%;
+          background: radial-gradient(ellipse, rgba(195, 151, 65, .10), transparent 68%);
+          filter: blur(28px);
+        }
+        .xvr-tactics::after {
+          width: 340px;
+          height: 300px;
+          bottom: 7%;
+          left: -150px;
+          border-radius: 50%;
+          background: radial-gradient(ellipse, rgba(37, 116, 78, .08), transparent 70%);
+        }
+        .xt-head {
+          position: relative;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 16px;
+          flex-wrap: wrap;
+          padding: 20px 22px;
+          overflow: hidden;
+          border: 1px solid rgba(217,180,93,.22);
+          border-radius: 20px;
+          background:
+            radial-gradient(ellipse at 92% 12%, rgba(217,180,93,.14), transparent 42%),
+            linear-gradient(115deg, rgba(27,27,23,.96), rgba(13,15,15,.95) 62%, rgba(21,24,20,.94));
+          box-shadow: 0 18px 48px rgba(0,0,0,.23), inset 0 1px rgba(255,255,255,.05);
+        }
+        .xt-head::after {
+          content: "";
+          position: absolute;
+          top: 0;
+          right: 22px;
+          width: 92px;
+          height: 2px;
+          background: linear-gradient(90deg, transparent, #f0d28a, transparent);
+          box-shadow: 0 0 18px rgba(240,210,138,.48);
+        }
+        .xt-title-group { min-width: 0; }
+        .xt-eyebrow {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          color: #c9ad70;
+          font-size: 9px;
+          font-weight: 900;
+          letter-spacing: 2.1px;
+          line-height: 1.8;
+        }
+        .xt-eyebrow::before {
+          content: "";
+          width: 17px;
+          height: 1px;
+          background: linear-gradient(90deg, #e8ca83, transparent);
+        }
+        .xt-head h2 {
+          margin: 5px 0 3px;
+          color: #fff6df;
+          font-size: clamp(19px, 2.2vw, 26px);
+          font-weight: 950;
+          line-height: 1.55;
+          letter-spacing: -.5px;
+        }
+        .xt-head h2 em {
+          color: var(--xt-gold-bright);
+          font-style: normal;
+          text-shadow: 0 0 22px rgba(217,180,93,.18);
+        }
+        .xt-head p,
+        .xt-muted {
+          margin: 0;
+          color: var(--xt-muted);
+          font-size: 11px;
+          line-height: 1.95;
+        }
+        .xt-status-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 9px;
+          flex: 0 0 auto;
+          padding: 9px 13px;
+          border: 1px solid rgba(217,180,93,.2);
+          border-radius: 999px;
+          color: #d9c89f;
+          background: rgba(217,180,93,.065);
+          font-size: 10px;
+          font-weight: 800;
+          box-shadow: inset 0 1px rgba(255,255,255,.035);
+        }
+        .xt-status-pill i {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #c2a35f;
+          box-shadow: 0 0 0 4px rgba(194,163,95,.12), 0 0 12px rgba(194,163,95,.45);
+        }
+        .xt-status-pill.is-live {
+          color: #b9f1d5;
+          border-color: rgba(93,200,145,.27);
+          background: rgba(69,168,116,.09);
+        }
+        .xt-status-pill.is-live i {
+          background: #6fd4a0;
+          box-shadow: 0 0 0 4px rgba(111,212,160,.12), 0 0 13px rgba(111,212,160,.55);
+          animation: xt-live-pulse 1.8s ease-in-out infinite;
+        }
+        @keyframes xt-live-pulse {
+          50% { box-shadow: 0 0 0 7px rgba(111,212,160,.035), 0 0 17px rgba(111,212,160,.65); }
+        }
+        .xt-overview {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 10px;
+        }
+        .xt-overview-card {
+          display: flex;
+          align-items: center;
+          gap: 11px;
+          min-width: 0;
+          padding: 12px 14px;
+          border: 1px solid rgba(217,180,93,.12);
+          border-radius: 15px;
+          background: linear-gradient(145deg, rgba(26,27,25,.88), rgba(13,15,15,.82));
+          box-shadow: 0 8px 22px rgba(0,0,0,.12), inset 0 1px rgba(255,255,255,.035);
+        }
+        .xt-overview-icon {
+          display: grid;
+          place-items: center;
+          width: 38px;
+          height: 38px;
+          flex: 0 0 38px;
+          border: 1px solid rgba(217,180,93,.23);
+          border-radius: 12px;
+          color: #f0d28c;
+          background: linear-gradient(145deg, rgba(217,180,93,.15), rgba(217,180,93,.035));
+          font-size: 17px;
+        }
+        .xt-overview-card span:last-child { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+        .xt-overview-card small { color: #9c978b; font-size: 9px; white-space: nowrap; }
+        .xt-overview-card strong { color: #fff1ce; font-size: 19px; font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; }
+        .xt-overview-card strong i { margin-right: 3px; color: #8e8778; font-size: 10px; font-style: normal; font-weight: 700; }
+        .xt-layout {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(285px, 330px);
+          gap: 15px;
+          align-items: start;
+        }
+        .xt-layout > div,
+        .xt-side { min-width: 0; }
+        .xt-side { display: flex; flex-direction: column; gap: 12px; }
+        .xt-card {
+          position: relative;
+          min-width: 0;
+          padding: 16px;
+          overflow: hidden;
+          border: 1px solid rgba(217,180,93,.15);
+          border-radius: 17px;
+          background:
+            radial-gradient(ellipse at 100% 0%, rgba(217,180,93,.055), transparent 45%),
+            linear-gradient(145deg, rgba(25,27,26,.94), rgba(14,16,16,.96));
+          box-shadow: 0 12px 30px rgba(0,0,0,.17), inset 0 1px rgba(255,255,255,.035);
+          transition: border-color .22s ease, box-shadow .22s ease, transform .22s ease;
+        }
+        .xt-card h3 {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          margin: 0 0 14px;
+          color: #f1e5c7;
+          font-size: 13px;
+          font-weight: 850;
+          line-height: 1.6;
+        }
+        .xt-card h3::before {
+          content: "";
+          width: 3px;
+          height: 17px;
+          flex: 0 0 3px;
+          border-radius: 4px;
+          background: linear-gradient(180deg, #f2d68f, #9c7837);
+          box-shadow: 0 0 11px rgba(217,180,93,.25);
+        }
+        .xt-card label {
+          display: block;
+          margin: 0 0 7px;
+          color: #b6ae9b;
+          font-size: 10px;
+          font-weight: 700;
+        }
+        .xt-card input,
+        .xt-card select,
+        .xt-card textarea {
+          display: block;
+          width: 100%;
+          min-width: 0;
+          margin: 0 0 11px;
+          padding: 10px 11px;
+          border: 1px solid rgba(217,180,93,.15);
+          border-radius: 10px;
+          outline: none;
+          color: #f1eadb;
+          background: rgba(5,7,7,.42);
+          font: inherit;
+          font-size: 11px;
+          line-height: 1.7;
+          transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+        }
+        .xt-card input::placeholder,
+        .xt-card textarea::placeholder { color: #716d64; }
+        .xt-card input:focus,
+        .xt-card select:focus,
+        .xt-card textarea:focus {
+          border-color: rgba(231,196,115,.63);
+          background: rgba(217,180,93,.055);
+          box-shadow: 0 0 0 3px rgba(217,180,93,.085);
+        }
+        .xt-card input:disabled,
+        .xt-card select:disabled,
+        .xt-card textarea:disabled { opacity: .58; cursor: not-allowed; }
+        .xt-card textarea { min-height: 78px; resize: vertical; }
+        .xt-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .xt-btn {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 7px;
+          min-height: 36px;
+          padding: 8px 12px;
+          overflow: hidden;
+          border: 1px solid rgba(217,180,93,.18);
+          border-radius: 10px;
+          color: #e7e0d1;
+          background: linear-gradient(145deg, rgba(255,255,255,.065), rgba(255,255,255,.025));
+          font: inherit;
+          font-size: 10px;
+          font-weight: 750;
+          cursor: pointer;
+          transition: transform .18s ease, color .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
+        }
+        .xt-btn::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,.1), transparent 80%);
+          transform: translateX(125%);
+          transition: transform .55s ease;
+        }
+        .xt-btn:disabled { opacity: .38; cursor: not-allowed; transform: none; box-shadow: none; }
+        .xt-btn:focus-visible,
+        .xt-frame button:focus-visible,
+        .xt-actor:focus-visible {
+          outline: 2px solid #f3d78f;
+          outline-offset: 3px;
+        }
+        .xt-primary {
+          border-color: rgba(255,229,166,.55);
+          color: #17130a;
+          background: linear-gradient(125deg, #a98239, #f0d38f 52%, #b68d43);
+          box-shadow: 0 6px 18px rgba(180,137,54,.17), inset 0 1px rgba(255,255,255,.4);
+          font-weight: 950;
+        }
+        .xt-primary:hover:not(:disabled) { color: #130f07; box-shadow: 0 9px 25px rgba(190,151,70,.28); }
+        .xt-danger { color: #ffaaa3 !important; }
+        .xt-tool.active {
+          border-color: rgba(239,207,133,.62);
+          color: #ffdf99;
+          background: linear-gradient(135deg, rgba(217,180,93,.2), rgba(217,180,93,.075));
+          box-shadow: inset 0 0 18px rgba(217,180,93,.06), 0 0 15px rgba(217,180,93,.07);
+        }
+        .xt-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .xt-court-wrap {
+          position: relative;
+          min-width: 0;
+          padding: 15px;
+          overflow: hidden;
+          border: 1px solid rgba(217,180,93,.2);
+          border-radius: 20px;
+          background:
+            radial-gradient(ellipse at 50% 0%, rgba(217,180,93,.07), transparent 48%),
+            linear-gradient(145deg, #121a16, #090e0c 76%);
+          box-shadow: 0 18px 48px rgba(0,0,0,.24), inset 0 1px rgba(255,255,255,.045);
+        }
+        .xt-court-wrap::before {
+          content: "";
+          position: absolute;
+          top: 0;
+          right: 12%;
+          width: 76%;
+          height: 1px;
+          background: linear-gradient(90deg, transparent, rgba(236,205,135,.6), transparent);
+        }
+        .xt-court-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px;
+          margin: 0 1px 13px;
+          color: #e8e0cf;
+          font-size: 11px;
+        }
+        .xt-court-head b { display: inline-flex; align-items: center; gap: 8px; color: #f3e5c5; font-size: 12px; }
+        .xt-court-head b::before {
+          content: "";
+          width: 7px;
+          height: 7px;
+          border-radius: 2px;
+          transform: rotate(45deg);
+          background: #e1bd6d;
+          box-shadow: 0 0 12px rgba(225,189,109,.5);
+        }
+        .xt-court-head > span {
+          padding: 6px 10px;
+          border: 1px solid rgba(255,255,255,.09);
+          border-radius: 999px;
+          color: #c4beaf;
+          background: rgba(255,255,255,.035);
+          font-size: 9px;
+          white-space: nowrap;
+        }
+        .xt-court {
+          position: relative;
+          isolation: isolate;
+          width: 100%;
+          aspect-ratio: 16 / 9;
+          min-height: 265px;
+          overflow: hidden;
+          border: 2px solid rgba(235,245,236,.78);
+          border-radius: 12px;
+          background:
+            linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px),
+            linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+            repeating-linear-gradient(90deg, #174b34 0%, #174b34 10%, #1c563b 10%, #1c563b 20%);
+          background-size: 8.333% 100%, 100% 12.5%, 100% 100%;
+          box-shadow: 0 15px 35px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.09), inset 0 0 65px rgba(0,0,0,.2);
+          touch-action: none;
+          user-select: none;
+          -webkit-user-select: none;
+        }
+        .xt-court::before {
+          content: "";
+          position: absolute;
+          z-index: 1;
+          left: 50%;
+          top: 0;
+          bottom: 0;
+          border-left: 1px solid rgba(255,255,255,.6);
+          pointer-events: none;
+        }
+        .xt-court::after {
+          content: "";
+          position: absolute;
+          z-index: 1;
+          width: 18%;
+          aspect-ratio: 1;
+          border: 1px solid rgba(255,255,255,.64);
+          border-radius: 50%;
+          left: 50%;
+          top: 50%;
+          transform: translate(-50%,-50%);
+          box-shadow: 0 0 0 1px rgba(255,255,255,.035), inset 0 0 20px rgba(255,255,255,.025);
+          pointer-events: none;
+        }
+        .xt-box {
+          position: absolute;
+          z-index: 1;
+          top: 27.5%;
+          width: 15%;
+          height: 45%;
+          border: 1px solid rgba(255,255,255,.62);
+          background: linear-gradient(90deg, rgba(255,255,255,.045), transparent);
+          pointer-events: none;
+        }
+        .xt-box.left { left: 0; border-left: 0; }
+        .xt-box.right { right: 0; border-right: 0; transform: scaleX(-1); }
+        .xt-goal {
+          position: absolute;
+          z-index: 2;
+          top: 42%;
+          width: 2%;
+          height: 16%;
+          border: 2px solid rgba(255,255,255,.86);
+          background: rgba(255,255,255,.14);
+          box-shadow: 0 0 13px rgba(255,255,255,.12);
+          pointer-events: none;
+        }
+        .xt-goal.left { left: 0; border-left: 0; }
+        .xt-goal.right { right: 0; border-right: 0; }
+        .xt-court-watermark {
+          position: absolute;
+          z-index: 0;
+          top: 50%;
+          left: 50%;
+          color: rgba(255,255,255,.055);
+          font-size: clamp(25px, 6vw, 70px);
+          font-weight: 1000;
+          letter-spacing: .16em;
+          transform: translate(-50%,-50%) rotate(-16deg);
+          pointer-events: none;
+          white-space: nowrap;
+        }
+        .xt-court-zone {
+          position: absolute;
+          z-index: 1;
+          top: 10px;
+          color: rgba(255,255,255,.48);
+          font-size: 8px;
+          font-weight: 900;
+          letter-spacing: 2px;
+          pointer-events: none;
+        }
+        .xt-court-zone-left { left: 12px; }
+        .xt-court-zone-right { right: 12px; }
+        .xt-actor {
+          position: absolute;
+          z-index: 4;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          width: 48px;
+          height: 48px;
+          padding: 0;
+          border: 2px solid #f1d28d;
+          border-radius: 50%;
+          color: #fff;
+          transform: translate(-50%,-50%);
+          cursor: grab;
+          touch-action: none;
+          box-shadow: 0 5px 14px rgba(0,0,0,.55), inset 0 1px rgba(255,255,255,.35);
+          transition: left .72s cubic-bezier(.2,.75,.25,1), top .72s cubic-bezier(.2,.75,.25,1), transform .2s ease, box-shadow .2s ease, filter .2s ease;
+        }
+        .xt-actor::before {
+          content: "";
+          position: absolute;
+          inset: -6px;
+          border: 1px solid rgba(255,255,255,.21);
+          border-radius: inherit;
+          opacity: .65;
+          transition: inset .2s ease, opacity .2s ease;
+        }
+        .xt-actor::after {
+          content: "";
+          position: absolute;
+          top: 4px;
+          left: 8px;
+          width: 11px;
+          height: 6px;
+          border-radius: 50%;
+          background: rgba(255,255,255,.45);
+          filter: blur(2px);
+          transform: rotate(-32deg);
+          pointer-events: none;
+        }
+        .xt-actor.home {
+          border-color: #ffe6a4;
+          background: radial-gradient(circle at 30% 22%, #f6dfa7, #bd9140 48%, #79551f 100%);
+        }
+        .xt-actor.away {
+          border-color: #ffd0ca;
+          background: radial-gradient(circle at 30% 22%, #ffb7ad, #bd4545 52%, #702727 100%);
+        }
+        .xt-actor b,
+        .xt-actor small { position: relative; z-index: 1; pointer-events: none; }
+        .xt-actor b { font-size: 14px; font-weight: 1000; line-height: 1.1; text-shadow: 0 1px 3px rgba(0,0,0,.45); }
+        .xt-actor small {
+          position: absolute;
+          top: calc(100% + 7px);
+          max-width: 92px;
+          padding: 3px 7px;
+          overflow: hidden;
+          border: 1px solid rgba(255,255,255,.12);
+          border-radius: 5px;
+          color: #fff9e9;
+          background: rgba(5,9,7,.82);
+          font-size: 8px;
+          font-weight: 800;
+          line-height: 1.35;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          box-shadow: 0 3px 8px rgba(0,0,0,.22);
+        }
+        .xt-actor.is-dragging {
+          z-index: 10;
+          cursor: grabbing;
+          transform: translate(-50%,-50%) scale(1.14);
+          transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+          filter: brightness(1.12);
+          box-shadow: 0 9px 24px rgba(0,0,0,.65), 0 0 0 5px rgba(245,215,150,.13);
+        }
+        .xt-actor.is-dragging::before { inset: -10px; opacity: 1; }
+        .xt-ball {
+          position: absolute;
+          z-index: 5;
+          width: 18px;
+          height: 18px;
+          border: 2px solid #252a27;
+          border-radius: 50%;
+          background: radial-gradient(circle at 30% 25%, #fff, #e6e9e3 55%, #aeb8b0);
+          transform: translate(-50%,-50%);
+          box-shadow: 0 3px 9px rgba(0,0,0,.65), 0 0 0 4px rgba(255,255,255,.08);
+          transition: left .72s linear, top .72s linear;
+          pointer-events: none;
+        }
+        .xt-svg { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+        .xt-svg line { stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+        .xt-legend {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-top: 13px;
+          font-size: 9px;
+          color: #c8c4b8;
+        }
+        .xt-legend span {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 6px 9px;
+          border: 1px solid rgba(255,255,255,.075);
+          border-radius: 999px;
+          background: rgba(255,255,255,.025);
+        }
+        .xt-legend span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #c49a48; box-shadow: 0 0 8px rgba(196,154,72,.35); }
+        .xt-legend .red::before { background: #c14c4c; box-shadow: 0 0 8px rgba(193,76,76,.35); }
+        .xt-legend .white::before { background: #f5f5ee; box-shadow: 0 0 8px rgba(255,255,255,.3); }
+        .xt-court-wrap > .xt-muted { margin-top: 8px; padding-right: 2px; }
+        .xt-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 13px; }
+        .xt-section-heading h3 { margin: 0; }
+        .xt-section-count {
+          flex: 0 0 auto;
+          padding: 5px 9px;
+          border: 1px solid rgba(217,180,93,.19);
+          border-radius: 999px;
+          color: #e3ca91;
+          background: rgba(217,180,93,.07);
+          font-size: 9px;
+          font-weight: 850;
+        }
+        .xt-frames { display: flex; flex-direction: column; gap: 7px; }
+        .xt-frame {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          min-width: 0;
+          padding: 8px 9px;
+          border: 1px solid rgba(255,255,255,.075);
+          border-radius: 11px;
+          background: linear-gradient(120deg, rgba(255,255,255,.035), rgba(255,255,255,.012));
+          font-size: 10px;
+          transition: border-color .18s ease, background .18s ease, transform .18s ease;
+        }
+        .xt-frame.active {
+          border-color: rgba(224,190,111,.48);
+          background: linear-gradient(115deg, rgba(217,180,93,.13), rgba(217,180,93,.045));
+          box-shadow: inset 3px 0 rgba(217,180,93,.45);
+        }
+        .xt-frame span { flex: 1; min-width: 0; overflow: hidden; color: #ded7c8; text-overflow: ellipsis; white-space: nowrap; }
+        .xt-frame button {
+          display: inline-grid;
+          place-items: center;
+          min-width: 27px;
+          min-height: 27px;
+          padding: 3px 6px;
+          border: 1px solid rgba(255,255,255,.08);
+          border-radius: 7px;
+          color: #c9bd9f;
+          background: rgba(255,255,255,.035);
+          font: inherit;
+          font-size: 9px;
+          cursor: pointer;
+          transition: color .16s ease, border-color .16s ease, background .16s ease;
+        }
+        .xt-frame button:disabled { opacity: .3; cursor: not-allowed; }
+        .xt-player-edit { display: flex; align-items: center; gap: 7px; min-width: 0; margin-bottom: 8px; padding: 6px 7px; border: 1px solid rgba(255,255,255,.065); border-radius: 10px; background: rgba(255,255,255,.025); }
+        .xt-player-edit > span { min-width: 0; overflow: hidden; color: #e8dfcb; text-overflow: ellipsis; white-space: nowrap; }
+        .xt-player-edit input { margin: 0; min-width: 0; padding: 7px 8px; }
+        .xt-player-edit .number { width: 53px; flex: 0 0 53px; text-align: center; }
+        .xt-player-edit .xt-btn { min-width: 29px; min-height: 29px; padding: 4px 7px; }
+        .xt-status { display: flex; align-items: center; gap: 7px; margin: 10px 0 0; color: #e3c47f; font-size: 10px; font-weight: 800; }
+        .xt-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #e4bd68; box-shadow: 0 0 9px rgba(228,189,104,.5); }
+        .xt-court-wrap .xt-actions { margin-top: 2px; }
+        @media (hover: hover) and (pointer: fine) {
+          .xt-card:hover { border-color: rgba(217,180,93,.24); box-shadow: 0 15px 34px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.04); }
+          .xt-btn:not(:disabled):hover { transform: translateY(-2px); border-color: rgba(231,198,126,.42); color: #fff0c9; background: rgba(217,180,93,.09); }
+          .xt-btn:not(:disabled):hover::after { transform: translateX(-125%); }
+          .xt-primary:not(:disabled):hover { color: #17130a; background: linear-gradient(125deg, #c09a4d, #ffe2a0 52%, #c49b4d); }
+          .xt-actor:not(.is-dragging):hover { z-index: 8; transform: translate(-50%,-50%) scale(1.1); filter: brightness(1.1); }
+          .xt-actor:not(.is-dragging):hover::before { inset: -9px; opacity: 1; }
+          .xt-frame:not(.active):hover { border-color: rgba(217,180,93,.22); background: rgba(217,180,93,.045); }
+          .xt-frame button:not(:disabled):hover { color: #ffe3a0; border-color: rgba(217,180,93,.36); background: rgba(217,180,93,.1); }
+        }
+        @media (max-width: 1100px) {
+          .xt-layout { grid-template-columns: minmax(0,1fr) 300px; gap: 12px; }
+          .xt-court-wrap { padding: 12px; }
+          .xt-actor { width: 43px; height: 43px; }
+        }
+        @media (max-width: 850px) {
+          .xt-layout { grid-template-columns: minmax(0,1fr); }
+          .xt-side { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
+          .xt-side > .xt-card:last-child { grid-column: 1 / -1; }
+          .xt-overview { grid-template-columns: repeat(4,minmax(0,1fr)); }
+        }
+        @media (max-width: 600px) {
+          .xvr-tactics { gap: 12px; }
+          .xt-head { padding: 16px; border-radius: 16px; }
+          .xt-head p { font-size: 10px; }
+          .xt-status-pill { padding: 7px 10px; font-size: 9px; }
+          .xt-overview { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+          .xt-overview-card { padding: 10px; gap: 9px; }
+          .xt-overview-icon { width: 34px; height: 34px; flex-basis: 34px; }
+          .xt-court-wrap { padding: 9px; border-radius: 15px; }
+          .xt-court { min-height: 220px; border-radius: 9px; }
+          .xt-court-head { margin-bottom: 9px; }
+          .xt-actor { width: 35px; height: 35px; border-width: 1.5px; }
+          .xt-actor b { font-size: 11px; }
+          .xt-actor small { top: calc(100% + 5px); max-width: 72px; padding: 2px 5px; font-size: 7px; }
+          .xt-ball { width: 14px; height: 14px; }
+          .xt-side { grid-template-columns: minmax(0,1fr); }
+          .xt-side > .xt-card:last-child { grid-column: auto; }
+          .xt-card { padding: 14px; }
+        }
+        @media (max-width: 390px) {
+          .xt-head { align-items: flex-start; }
+          .xt-status-pill { margin-top: 4px; }
+          .xt-overview-card { padding: 9px; }
+          .xt-overview-card strong { font-size: 17px; }
+          .xt-court { min-height: 190px; }
+          .xt-actor { width: 30px; height: 30px; }
+          .xt-actor b { font-size: 10px; }
+          .xt-actor small { max-width: 58px; font-size: 6px; }
+          .xt-frame { gap: 4px; padding: 6px; }
+          .xt-frame button { min-width: 24px; min-height: 24px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .xvr-tactics *,
+          .xvr-tactics *::before,
+          .xvr-tactics *::after {
+            animation-duration: .01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+            transition-duration: .01ms !important;
+          }
+        }
+        @media (prefers-contrast: more) {
+          .xt-card,
+          .xt-court-wrap,
+          .xt-overview-card,
+          .xt-btn { border-color: rgba(255,225,155,.45); }
+          .xt-muted { color: #c3bdaf; }
+        }
+        @supports not (backdrop-filter: blur(1px)) {
+          .xt-card,
+          .xt-court-wrap,
+          .xt-overview-card { background-color: #141715; }
+        }
       `}</style>
 
       <header className="xt-head">
-        <div>
-          <span className="eyebrow">VERJA PERFORMANCE LAB · XVR TACTICAL ENGINE</span>
-          <h2>استودیوی حرفه‌ای تاکتیک</h2>
-          <p>طراحی دو تیم، گردش توپ، اجرای سناریو و خروجی ویدئویی</p>
+        <div className="xt-title-group">
+          <span className="xt-eyebrow">VERJA PERFORMANCE LAB · XVR TACTICAL ENGINE</span>
+          <h2>استودیوی حرفه‌ای <em>تاکتیک</em></h2>
+          <p>طراحی دو تیم، گردش توپ، اجرای سناریو و خروجی ویدئویی حرفه‌ای</p>
         </div>
-        <span className="xt-muted">
-          {playing ? '● در حال اجرای سناریو' : '● آماده طراحی'}
+        <span className={`xt-status-pill ${playing ? 'is-live' : ''}`}>
+          <i />
+          {playing ? 'در حال اجرای سناریو' : readOnly ? 'حالت مشاهده' : 'آماده طراحی'}
         </span>
       </header>
+
+      <div className="xt-overview" aria-label="خلاصه تاکتیک">
+        <div className="xt-overview-card">
+          <span className="xt-overview-icon">⚽</span>
+          <span><small>بازیکنان ورجا</small><strong>{home.length}<i>/۵</i></strong></span>
+        </div>
+        <div className="xt-overview-card">
+          <span className="xt-overview-icon">🛡</span>
+          <span><small>بازیکنان حریف</small><strong>{away.length}<i>/۵</i></strong></span>
+        </div>
+        <div className="xt-overview-card">
+          <span className="xt-overview-icon">▤</span>
+          <span><small>مراحل سناریو</small><strong>{frames.length}</strong></span>
+        </div>
+        <div className="xt-overview-card">
+          <span className="xt-overview-icon">⌘</span>
+          <span><small>آرایش فعلی</small><strong>{formation}</strong></span>
+        </div>
+      </div>
 
       <div className="xt-layout">
         <div>
           <div className="xt-court-wrap">
             <div className="xt-court-head">
               <b>زمین تاکتیکی ورجا</b>
-              <span>ورجا {home.length} · حریف {away.length}</span>
+              <span>TACTICAL BOARD · {home.length} در برابر {away.length}</span>
             </div>
 
             <div
@@ -765,35 +1546,44 @@ export default function TacticsStudio({
               onPointerMove={handleCourtMove}
               onPointerUp={handleCourtUp}
               onPointerCancel={handleCourtUp}
-              onPointerLeave={handleCourtUp}
             >
+              <div className="xt-court-watermark">VERJA</div>
+              <span className="xt-court-zone xt-court-zone-left">ATTACK ZONE</span>
+              <span className="xt-court-zone xt-court-zone-right">BUILD UP</span>
               <div className="xt-box left" />
               <div className="xt-box right" />
               <div className="xt-goal left" />
               <div className="xt-goal right" />
 
-              <svg className="xt-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <svg className="xt-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <marker id="xt-marker-pass" markerWidth="4" markerHeight="4" refX="3.2" refY="2" orient="auto">
+                    <path d="M0 0 L4 2 L0 4 Z" fill="#ffe08a" />
+                  </marker>
+                  <marker id="xt-marker-run" markerWidth="4" markerHeight="4" refX="3.2" refY="2" orient="auto">
+                    <path d="M0 0 L4 2 L0 4 Z" fill="#6fe2ff" />
+                  </marker>
+                  <marker id="xt-marker-line" markerWidth="4" markerHeight="4" refX="3.2" refY="2" orient="auto">
+                    <path d="M0 0 L4 2 L0 4 Z" fill="#f4f4ee" />
+                  </marker>
+                </defs>
                 {marks.map(m => (
                   <g key={m.id}>
                     <line
                       x1={m.x1} y1={m.y1} x2={m.x2} y2={m.y2}
-                      stroke={m.kind === 'pass' ? '#ffe08a' : m.kind === 'run' ? '#62d8ff' : '#fff'}
-                      strokeWidth=".8"
+                      stroke={m.kind === 'pass' ? '#ffe08a' : m.kind === 'run' ? '#6fe2ff' : '#f4f4ee'}
+                      strokeWidth=".85"
                       strokeDasharray={m.kind === 'run' ? '2 1.5' : undefined}
+                      markerEnd={`url(#xt-marker-${m.kind})`}
                     />
-                    {m.kind === 'pass' && (
-                      <path
-                        d={`M ${m.x2 - 2} ${m.y2 - 1.5} L ${m.x2} ${m.y2} L ${m.x2 - 2} ${m.y2 + 1.5}`}
-                        stroke="#ffe08a" strokeWidth=".8" fill="none"
-                      />
-                    )}
                   </g>
                 ))}
                 {drawingStart && drawingEnd && (
                   <line
                     x1={drawingStart.x} y1={drawingStart.y}
                     x2={drawingEnd.x} y2={drawingEnd.y}
-                    stroke="#fff" strokeWidth=".8" strokeDasharray="2 1"
+                    stroke="#fff" strokeWidth=".9" strokeDasharray="2 1"
+                    strokeLinecap="round"
                   />
                 )}
               </svg>
@@ -802,9 +1592,10 @@ export default function TacticsStudio({
                 <button
                   key={actor.id}
                   type="button"
-                  className={`xt-actor ${actor.side}`}
+                  className={`xt-actor ${actor.side} ${drag?.id === actor.id ? 'is-dragging' : ''}`}
                   style={{ left: `${actor.x}%`, top: `${actor.y}%` }}
                   title={actor.name}
+                  aria-label={`${actor.name}، شماره ${actor.number}`}
                   disabled={readOnly || tool !== 'move'}
                   onPointerDown={event => {
                     event.stopPropagation()
@@ -836,12 +1627,15 @@ export default function TacticsStudio({
                 ? 'حالت مشاهده تاکتیک فعال است.'
                 : tool === 'move'
                   ? 'بازیکنان را روی زمین بگیر و جابه‌جا کن.'
-                  : 'برای ترسیم مسیر، روی زمین بکش.'}
+                  : tool === 'erase' ? 'برای حذف مسیرها، روی نقطه نزدیک به ابتدای مسیر کلیک کن.' : 'برای ترسیم مسیر، روی زمین بکش و در نقطه مقصد رها کن.'}
             </p>
           </div>
 
           <div className="xt-card" style={{ marginTop: 12 }}>
-            <h3>تایم‌لاین اجرای تاکتیک</h3>
+            <div className="xt-section-heading">
+              <h3>تایم‌لاین اجرای تاکتیک</h3>
+              <span className="xt-section-count">{frames.length} مرحله ثبت‌شده</span>
+            </div>
             <div className="xt-actions">
               <button className="xt-btn xt-primary" disabled={readOnly || !frames.length} onClick={play}>
                 {playing ? 'Ⅱ توقف' : '▶ اجرای سناریو'}
@@ -934,6 +1728,7 @@ export default function TacticsStudio({
                   key={t.id}
                   disabled={readOnly}
                   className={`xt-btn xt-tool ${tool === t.id ? 'active' : ''}`}
+                  aria-pressed={tool === t.id}
                   onClick={() => setTool(t.id)}
                 >
                   {t.label}
