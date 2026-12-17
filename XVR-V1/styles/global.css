@@ -1663,3 +1663,1035 @@ tbody tr:hover {
     transition-duration: .01ms !important;
   }
 }
+
+/* ========================================================================
+   XVR — VERJA NOIR / NEXT-GENERATION STYLESHEET LAYER
+   Additive upgrade for the existing stylesheet.
+   Goals: visual consistency, responsive behavior, accessibility,
+   predictable rendering, and reduced unnecessary paint/compositing work.
+   Existing component class names and application behavior are preserved.
+======================================================================== */
+
+/* ------------------------------------------------------------------------
+   1. DESIGN TOKENS
+------------------------------------------------------------------------ */
+:root {
+  color-scheme: dark;
+
+  --xvr-gold-50: #fff8e8;
+  --xvr-gold-100: #f9eac2;
+  --xvr-gold-200: #f0d99d;
+  --xvr-gold-300: #e6c36f;
+  --xvr-gold-400: #d9b45d;
+  --xvr-gold-500: #bd984c;
+  --xvr-gold-600: #9c7835;
+  --xvr-gold-700: #765a2b;
+
+  --xvr-bg-deep: #070809;
+  --xvr-bg: #090a0b;
+  --xvr-surface: #111315;
+  --xvr-surface-raised: #17191b;
+  --xvr-surface-hover: #1d1e1e;
+  --xvr-line-soft: rgba(255, 255, 255, .065);
+  --xvr-line-gold: rgba(217, 180, 93, .20);
+
+  --xvr-text-strong: #fff8e9;
+  --xvr-text: #f2eee4;
+  --xvr-text-soft: #c4beaf;
+  --xvr-text-muted: #969186;
+  --xvr-text-faint: #77736a;
+
+  --xvr-success: #70c5a0;
+  --xvr-warning: #e6bd68;
+  --xvr-danger: #e58b83;
+  --xvr-info: #76aee5;
+
+  --xvr-radius-xs: 7px;
+  --xvr-radius-sm: 10px;
+  --xvr-radius-md: 14px;
+  --xvr-radius-lg: 18px;
+  --xvr-radius-xl: 23px;
+  --xvr-radius-2xl: 28px;
+
+  --xvr-shadow-soft: 0 8px 24px rgba(0, 0, 0, .18);
+  --xvr-shadow-card: 0 14px 34px rgba(0, 0, 0, .23);
+  --xvr-shadow-floating: 0 24px 70px rgba(0, 0, 0, .42);
+  --xvr-glow-gold: 0 0 24px rgba(217, 180, 93, .12);
+
+  --xvr-motion-fast: 140ms;
+  --xvr-motion-base: 220ms;
+  --xvr-motion-slow: 360ms;
+  --xvr-ease-out: cubic-bezier(.2, .75, .25, 1);
+  --xvr-ease-spring: cubic-bezier(.2, .8, .2, 1);
+
+  --xvr-focus-ring: 0 0 0 3px rgba(217, 180, 93, .22);
+  --xvr-content-max: 1600px;
+}
+
+/* ------------------------------------------------------------------------
+   2. GLOBAL BASELINE AND RENDERING STABILITY
+------------------------------------------------------------------------ */
+html {
+  min-width: 320px;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-block-start: 88px;
+  overscroll-behavior-y: contain;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow-x: hidden;
+  color: var(--xvr-text);
+  background-color: var(--xvr-bg-deep);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:where(img, video, canvas, svg) {
+  max-width: 100%;
+}
+
+:where(img, video) {
+  height: auto;
+}
+
+:where(button, input, select, textarea) {
+  font: inherit;
+}
+
+:where(button, [role="button"], input, select, textarea, a) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(button, [role="button"]) {
+  touch-action: manipulation;
+}
+
+:where(p, h1, h2, h3, h4, h5, h6) {
+  overflow-wrap: break-word;
+}
+
+:where(pre, code) {
+  direction: ltr;
+  unicode-bidi: plaintext;
+}
+
+:where(:focus-visible) {
+  outline: 2px solid var(--xvr-gold-300);
+  outline-offset: 3px;
+}
+
+:where(button, input, select, textarea):focus-visible {
+  outline-offset: 2px;
+}
+
+::selection {
+  color: #17130b;
+  background: var(--xvr-gold-300);
+}
+
+:where(a) {
+  color: inherit;
+  text-underline-offset: .2em;
+}
+
+:where(button:disabled, input:disabled, select:disabled, textarea:disabled) {
+  cursor: not-allowed;
+}
+
+button:disabled {
+  opacity: .55;
+  transform: none !important;
+  filter: none !important;
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--xvr-text-faint);
+  opacity: 1;
+}
+
+:where(input, textarea, select) {
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------------
+   3. APP FRAME, CONTENT WIDTH, AND SCROLLING
+------------------------------------------------------------------------ */
+.app-shell {
+  min-height: 100vh;
+  min-height: 100svh;
+  isolation: isolate;
+  color: var(--xvr-text);
+  background-color: var(--xvr-bg);
+}
+
+.main-area,
+.content-wrap,
+.dashboard,
+.page-content {
+  min-width: 0;
+}
+
+.main-area {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.content-wrap {
+  width: 100%;
+  max-width: var(--xvr-content-max);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  animation-duration: .32s;
+}
+
+.content-wrap :where(button, input, select, textarea) {
+  max-width: 100%;
+}
+
+/* Keep scrolling smooth without forcing expensive smooth scrolling everywhere. */
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .content-wrap,
+  .xvr-modal-body,
+  .messenger-shell,
+  .chat-panel {
+    scrollbar-gutter: stable;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   4. SIDEBAR AND NAVIGATION INTERACTIONS
+------------------------------------------------------------------------ */
+.sidebar {
+  isolation: isolate;
+  overscroll-behavior: contain;
+}
+
+.nav-item {
+  min-width: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  transition-duration: var(--xvr-motion-base);
+  transition-timing-function: var(--xvr-ease-out);
+}
+
+.nav-item :where(span, strong, small) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nav-item:focus-visible {
+  position: relative;
+  z-index: 2;
+  outline: 2px solid var(--xvr-gold-300);
+  outline-offset: -2px;
+}
+
+.nav-item.active {
+  color: var(--xvr-gold-100);
+}
+
+.brand,
+.user-mini {
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------------
+   5. TOP BAR AND STATUS INDICATORS
+------------------------------------------------------------------------ */
+.topbar {
+  padding-top: max(0px, env(safe-area-inset-top));
+  isolation: isolate;
+}
+
+.topbar :where(button, a) {
+  flex-shrink: 0;
+}
+
+.topbar :where(h1, h2, h3, p, span) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.online-dot {
+  flex: 0 0 auto;
+  contain: layout paint;
+}
+
+/* ------------------------------------------------------------------------
+   6. CARDS, PANELS, AND DASHBOARD COMPONENTS
+------------------------------------------------------------------------ */
+:where(.panel, .settings-card, .announcement, .video-card,
+       .tactic-control-card, .tactics-canvas-panel, .stat-card,
+       .xvr-stat-card, .coach-action, .coach-kpis > div) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel,
+.settings-card,
+.announcement,
+.video-card,
+.tactic-control-card,
+.tactics-canvas-panel {
+  border-radius: var(--xvr-radius-lg);
+}
+
+.panel-heading,
+.xvr-stat-top,
+.xvr-stat-bottom,
+.coach-kpis,
+.coach-action {
+  min-width: 0;
+}
+
+.panel-heading :where(h2, h3, p),
+.settings-card :where(h2, h3, p) {
+  overflow-wrap: anywhere;
+}
+
+/* Stat cards stay visible even when an optional reveal observer is unavailable. */
+.xvr-stat-card {
+  opacity: 1;
+  transform: none;
+  contain: paint;
+  transition-duration: var(--xvr-motion-base);
+}
+
+.xvr-stat-card.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.xvr-stat-value strong,
+.stat-card strong,
+.coach-kpis strong {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.xvr-stat-card :where(small, span, p),
+.stat-card :where(small, span, p) {
+  overflow-wrap: anywhere;
+}
+
+/* Hover elevation is reserved for devices that actually support hover. */
+@media (hover: hover) and (pointer: fine) {
+  .xvr-stat-card:hover,
+  .stat-card:hover,
+  .panel:hover,
+  .announcement:hover,
+  .video-card:hover,
+  .coach-action:hover {
+    transform: translateY(-3px);
+  }
+}
+
+/* ------------------------------------------------------------------------
+   7. BUTTON SYSTEM AND CLICK FEEDBACK
+------------------------------------------------------------------------ */
+.btn,
+.icon-btn,
+.xvr-login-submit,
+.xvr-modal-close,
+.xvr-pin-toggle {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.btn,
+.icon-btn {
+  min-width: 0;
+  transition-timing-function: var(--xvr-ease-out);
+}
+
+.btn:active:not(:disabled),
+.icon-btn:active:not(:disabled),
+.xvr-login-submit:active:not(:disabled) {
+  transform: translateY(1px) scale(.985);
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.xvr-login-submit:focus-visible,
+.xvr-modal-close:focus-visible,
+.xvr-pin-toggle:focus-visible {
+  outline: 2px solid var(--xvr-gold-200);
+  outline-offset: 3px;
+  box-shadow: var(--xvr-focus-ring);
+}
+
+.btn.primary {
+  color: #17130b;
+  font-weight: 850;
+}
+
+.btn:disabled::after,
+.btn:disabled::before {
+  display: none;
+}
+
+/* ------------------------------------------------------------------------
+   8. FORM CONTROLS, VALIDATION, AND AUTOFILL
+------------------------------------------------------------------------ */
+.field,
+.xvr-login-field {
+  min-width: 0;
+}
+
+.field input,
+.field select,
+.field textarea,
+.search-box,
+.chat-compose input,
+.message-compose input,
+.xvr-compose textarea,
+.xvr-login-input input {
+  min-width: 0;
+  max-width: 100%;
+  caret-color: var(--xvr-gold-300);
+}
+
+.field input,
+.field select,
+.search-box,
+.chat-compose input,
+.message-compose input,
+.xvr-login-input input {
+  min-height: 44px;
+}
+
+.field textarea,
+.xvr-compose textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+.field :where(input, select, textarea):focus,
+.search-box:focus-within,
+.chat-compose input:focus,
+.message-compose input:focus,
+.xvr-compose textarea:focus {
+  outline: none;
+}
+
+.field :where(input, select, textarea):disabled,
+.xvr-login-input input:disabled {
+  opacity: .62;
+  cursor: not-allowed;
+}
+
+.field :where(input, select, textarea)[aria-invalid="true"],
+.field :where(input, select, textarea).is-invalid {
+  border-color: rgba(229, 139, 131, .78);
+  box-shadow: 0 0 0 3px rgba(229, 139, 131, .10);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--xvr-text-strong);
+  -webkit-box-shadow: 0 0 0 1000px #151613 inset;
+  transition: background-color 9999s ease-out 0s;
+}
+
+/* ------------------------------------------------------------------------
+   9. MODALS, DIALOGS, AND OVERLAY LAYERS
+------------------------------------------------------------------------ */
+.xvr-modal-backdrop {
+  padding-block: max(11px, env(safe-area-inset-top))
+    max(11px, env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+
+.xvr-modal {
+  width: min(100%, 850px);
+  max-height: min(88vh, 850px);
+  max-height: min(88dvh, 850px);
+  overscroll-behavior: contain;
+}
+
+.xvr-modal-body {
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.xvr-modal-header,
+.xvr-modal-footer {
+  flex: 0 0 auto;
+}
+
+.xvr-modal-body :where(input, select, textarea, button) {
+  max-width: 100%;
+}
+
+/* ------------------------------------------------------------------------
+   10. TABLES AND DENSE DATA VIEWS
+------------------------------------------------------------------------ */
+.table-wrap {
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.table-wrap table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table-wrap :where(th, td) {
+  overflow-wrap: anywhere;
+}
+
+.table-wrap thead {
+  position: relative;
+  z-index: 1;
+}
+
+.table-wrap tbody tr:focus-within {
+  background: rgba(217, 180, 93, .055);
+}
+
+/* ------------------------------------------------------------------------
+   11. ANNOUNCEMENTS, NOTICES, AND SCHEDULES
+------------------------------------------------------------------------ */
+.announcement,
+.notice-row,
+.schedule-row {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.announcement :where(h2, h3, p, small),
+.notice-row :where(span, p, small),
+.schedule-row :where(span, p, small) {
+  overflow-wrap: anywhere;
+}
+
+.date-tile {
+  flex: 0 0 auto;
+}
+
+/* ------------------------------------------------------------------------
+   12. MESSENGER AND CHAT
+------------------------------------------------------------------------ */
+.messenger-shell,
+.chat-panel,
+.xvr-advanced {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.messenger-top {
+  min-width: 0;
+}
+
+.message-bubble {
+  max-width: min(88%, 680px);
+  overflow-wrap: anywhere;
+  word-break: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+.message-bubble :where(p, span, a) {
+  overflow-wrap: anywhere;
+}
+
+.message-compose,
+.chat-compose,
+.xvr-compose {
+  min-width: 0;
+}
+
+.message-compose :where(input, button),
+.chat-compose :where(input, button),
+.xvr-compose :where(textarea, button) {
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------------
+   13. COACH CENTER AND TACTICAL STUDIO
+------------------------------------------------------------------------ */
+.coach-hero,
+.coach-emblem,
+.coach-kpis,
+.coach-action,
+.tactics-intro,
+.tactic-control-card,
+.tactics-canvas-panel,
+.pitch-wrap {
+  min-width: 0;
+}
+
+.coach-hero {
+  isolation: isolate;
+}
+
+.coach-kpis > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.formation-presets button,
+.tactic-tools button {
+  touch-action: manipulation;
+}
+
+.pitch-wrap {
+  position: relative;
+  overflow: hidden;
+  contain: layout paint;
+  isolation: isolate;
+}
+
+.pitch-wrap :where(svg, canvas) {
+  display: block;
+  max-width: 100%;
+}
+
+/* ------------------------------------------------------------------------
+   14. TOASTS AND TRANSIENT FEEDBACK
+------------------------------------------------------------------------ */
+.toast {
+  max-width: min(92vw, 520px);
+  overflow-wrap: anywhere;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  box-shadow: var(--xvr-shadow-floating);
+}
+
+/* ------------------------------------------------------------------------
+   15. LOGIN — VISUAL QUALITY WITH LOWER PAINT COST
+------------------------------------------------------------------------ */
+.xvr-login-v3 {
+  min-height: 100vh;
+  min-height: 100svh;
+  min-height: 100dvh;
+  padding-block: max(17px, env(safe-area-inset-top))
+    max(17px, env(safe-area-inset-bottom));
+}
+
+.xvr-login-v3-card {
+  width: min(100%, 455px);
+  max-height: calc(100dvh - 34px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.xvr-login-input input {
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.xvr-login-submit {
+  touch-action: manipulation;
+}
+
+/* Restrict costly blur on smaller screens while keeping the same composition. */
+@media (max-width: 760px) {
+  .xvr-login-v3-card,
+  .xvr-login-v3 .xvr-scene-glow,
+  .xvr-login-v3 .xvr-scene-beam {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .xvr-login-v3-card {
+    background: linear-gradient(145deg, rgba(31, 29, 24, .98), rgba(9, 10, 10, .99));
+    box-shadow: 0 22px 55px rgba(0, 0, 0, .55), inset 0 1px rgba(255, 255, 255, .06);
+  }
+
+  .xvr-scene-glow {
+    filter: blur(58px);
+    opacity: .10;
+  }
+
+  .xvr-scene-beam,
+  .xvr-scene-grid {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   16. RESPONSIVE LAYOUT REFINEMENTS
+------------------------------------------------------------------------ */
+@media (max-width: 1200px) {
+  .content-wrap {
+    max-width: 100%;
+  }
+
+  .xvr-modal-large {
+    max-width: min(850px, 96vw);
+  }
+}
+
+@media (max-width: 900px) {
+  html {
+    scroll-padding-block-start: 72px;
+  }
+
+  .topbar {
+    max-width: 100%;
+  }
+
+  .xvr-modal-backdrop {
+    align-items: center;
+  }
+
+  .xvr-modal {
+    max-height: min(90vh, 850px);
+    max-height: min(90dvh, 850px);
+  }
+}
+
+@media (max-width: 760px) {
+  .content-wrap {
+    animation-duration: .22s;
+  }
+
+  .sidebar {
+    max-width: min(88vw, 340px);
+  }
+
+  .topbar {
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  .xvr-stat-card,
+  .stat-card,
+  .panel,
+  .settings-card,
+  .announcement,
+  .video-card {
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .18);
+  }
+
+  .xvr-stat-card:hover,
+  .stat-card:hover,
+  .panel:hover,
+  .announcement:hover,
+  .video-card:hover {
+    transform: none;
+  }
+
+  .message-bubble {
+    max-width: 94%;
+  }
+
+  .xvr-modal-backdrop {
+    padding-inline: max(10px, env(safe-area-inset-left))
+      max(10px, env(safe-area-inset-right));
+  }
+
+  .xvr-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92vh;
+    max-height: 92dvh;
+  }
+}
+
+@media (max-width: 600px) {
+  html {
+    scroll-padding-block-start: 64px;
+  }
+
+  .xvr-login-v3 {
+    padding-inline: 12px;
+  }
+
+  .xvr-login-v3-card {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .xvr-login-footer {
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .xvr-modal-header,
+  .xvr-modal-body,
+  .xvr-modal-footer {
+    min-width: 0;
+  }
+
+  .xvr-modal-footer {
+    flex-wrap: wrap;
+  }
+
+  .table-wrap {
+    border-radius: var(--xvr-radius-md);
+  }
+}
+
+@media (max-width: 420px) {
+  .content-wrap {
+    overflow-wrap: anywhere;
+  }
+
+  .xvr-stat-value {
+    gap: 7px;
+  }
+
+  .xvr-stat-value strong {
+    font-size: clamp(21px, 7vw, 28px);
+  }
+
+  .xvr-modal-header {
+    gap: 10px;
+  }
+
+  .xvr-modal-heading {
+    gap: 10px;
+  }
+
+  .xvr-modal-symbol {
+    width: 39px;
+    height: 39px;
+    flex-basis: 39px;
+  }
+
+  .xvr-login-topline {
+    letter-spacing: 1.8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .xvr-login-v3-card {
+    padding-inline: 14px;
+  }
+
+  .xvr-login-topline {
+    gap: 7px;
+    font-size: 8px;
+  }
+
+  .xvr-modal-footer-mark {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   17. HOVER, POINTER, AND TOUCH DEVICE OPTIMIZATION
+------------------------------------------------------------------------ */
+@media (hover: none), (pointer: coarse) {
+  .nav-item:hover,
+  .btn:hover,
+  .icon-btn:hover,
+  .xvr-stat-card:hover,
+  .stat-card:hover,
+  .panel:hover,
+  .announcement:hover,
+  .video-card:hover,
+  .coach-kpis > div:hover,
+  .coach-action:hover,
+  .formation-presets button:hover,
+  .tactic-tools button:hover {
+    transform: none;
+  }
+
+  .btn::after {
+    display: none;
+  }
+
+  .xvr-modal-close,
+  .icon-btn,
+  .btn,
+  .formation-presets button,
+  .tactic-tools button {
+    min-height: 40px;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   18. REDUCED MOTION AND LOW-POWER FRIENDLY MODE
+------------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-delay: 0ms !important;
+    transition-duration: .01ms !important;
+  }
+
+  .xvr-stat-card {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .sidebar,
+  .topbar,
+  .xvr-modal-backdrop,
+  .xvr-login-v3-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .sidebar {
+    background: #0c0d0e;
+  }
+
+  .topbar {
+    background: #0b0c0d;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   19. CONTRAST, FORCED COLORS, AND KEYBOARD ACCESSIBILITY
+------------------------------------------------------------------------ */
+:where(.nav-item, .btn, .icon-btn, .coach-action, .formation-presets button,
+       .tactic-tools button, .xvr-modal-close, .xvr-pin-toggle):focus-visible {
+  outline: 2px solid var(--xvr-gold-200);
+  outline-offset: 3px;
+}
+
+:where(.xvr-stat-label, .xvr-stat-bottom small, .xvr-login-security,
+       .xvr-login-footer, .xvr-modal-footer-mark) {
+  text-wrap: pretty;
+}
+
+@media (forced-colors: active) {
+  :where(button, input, select, textarea, a, [role="button"]):focus-visible {
+    outline: 2px solid Highlight;
+  }
+
+  .nav-item.active,
+  .btn.primary,
+  .xvr-login-submit {
+    border: 1px solid ButtonText;
+  }
+
+  .online-dot,
+  .xvr-live-dot {
+    outline: 1px solid currentColor;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   20. PRINT SAFETY — KEEP PRINTED CLUB INFORMATION LEGIBLE
+------------------------------------------------------------------------ */
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  html,
+  body,
+  .app-shell,
+  .main-area,
+  .content-wrap {
+    min-width: 0;
+    color: #111 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+
+  .sidebar,
+  .topbar,
+  .xvr-modal-backdrop,
+  .toast,
+  .xvr-scene,
+  .btn,
+  .icon-btn {
+    display: none !important;
+  }
+
+  .panel,
+  .settings-card,
+  .announcement,
+  .video-card,
+  .stat-card,
+  .xvr-stat-card,
+  .table-wrap {
+    color: #111 !important;
+    background: #fff !important;
+    border: 1px solid #bbb !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  .content-wrap {
+    max-width: none;
+    padding: 0 !important;
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   21. FEATURE SUPPORT FALLBACKS
+------------------------------------------------------------------------ */
+@supports not (height: 100dvh) {
+  .xvr-login-v3 {
+    min-height: 100vh;
+  }
+
+  .xvr-modal {
+    max-height: 90vh;
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .sidebar {
+    background: rgba(12, 13, 14, .98);
+  }
+
+  .topbar {
+    background: rgba(11, 12, 13, .98);
+  }
+
+  .xvr-modal-backdrop {
+    background: rgba(3, 4, 5, .94);
+  }
+}
+
+/* ------------------------------------------------------------------------
+   22. FINAL CONSISTENCY GUARDS
+------------------------------------------------------------------------ */
+[hidden] {
+  display: none !important;
+}
+
+:where(.content-wrap, .xvr-modal-body, .messenger-shell, .chat-panel) {
+  overflow-wrap: anywhere;
+}
+
+:where(.xvr-stat-card, .stat-card, .panel, .settings-card,
+       .announcement, .video-card, .coach-action) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(.xvr-login-v3, .xvr-modal, .messenger-shell, .chat-panel) {
+  isolation: isolate;
+}
+
+/* End of XVR Next-Generation stylesheet layer. */
