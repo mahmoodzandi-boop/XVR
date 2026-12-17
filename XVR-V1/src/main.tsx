@@ -2,6 +2,7 @@
 import React, {
   Component,
   useEffect,
+  useRef,
   useState,
   type ErrorInfo,
   type ReactNode,
@@ -17,7 +18,7 @@ import '../styles/global.css'
 
 const APP_NAME = 'XVR'
 const APP_SUBTITLE = 'VERJA FUTSAL CLUB'
-const APP_VERSION = '3.1.0'
+const APP_VERSION = '3.2.0'
 
 /* =====================================================
    ERROR BOUNDARY
@@ -30,6 +31,7 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean
   error?: Error
+  reportCopied?: boolean
 }
 
 class XvrErrorBoundary extends Component<
@@ -61,13 +63,34 @@ class XvrErrorBoundary extends Component<
     this.setState({
       hasError: false,
       error: undefined,
+      reportCopied: false,
     })
+  }
+
+  copyReport = async () => {
+    const error = this.state.error
+    const report = [
+      `XVR ${APP_VERSION}`,
+      `زمان: ${new Date().toISOString()}`,
+      `نوع خطا: ${error?.name || 'Error'}`,
+      `پیام: ${error?.message || 'نامشخص'}`,
+      `مسیر: ${window.location.pathname}`,
+      `مرورگر: ${navigator.userAgent}`
+    ].join('\n')
+
+    try {
+      await navigator.clipboard.writeText(report)
+      this.setState({ reportCopied: true })
+    } catch (copyError) {
+      console.warn('[XVR] Diagnostic copy failed:', copyError)
+      this.setState({ reportCopied: false })
+    }
   }
 
   render() {
     if (this.state.hasError) {
       return (
-        <main className="xvr-error-screen">
+        <main className="xvr-error-screen" role="alert" aria-live="assertive">
           <div className="xvr-error-card">
             <div className="xvr-error-symbol">!</div>
 
@@ -83,18 +106,32 @@ class XvrErrorBoundary extends Component<
               می‌توانی دوباره تلاش کنی.
             </p>
 
+            <div className="xvr-error-code">
+              {this.state.error?.name || 'ApplicationError'}
+            </div>
+
             <button
               className="xvr-primary-button"
               onClick={this.retry}
+              type="button"
             >
               تلاش مجدد
             </button>
 
             <button
               className="xvr-secondary-button"
-              onClick={() => window.location.reload()}
+              onClick={this.copyReport}
+              type="button"
             >
-              بارگذاری مجدد برنامه
+              {this.state.reportCopied ? 'گزارش کپی شد' : 'کپی گزارش فنی'}
+            </button>
+
+            <button
+              className="xvr-secondary-button"
+              onClick={() => window.location.reload()}
+              type="button"
+            >
+              بارگذاری کامل برنامه
             </button>
 
             <small className="xvr-error-version">
@@ -115,21 +152,22 @@ class XvrErrorBoundary extends Component<
 
 function NetworkStatus() {
   const [online, setOnline] = useState(
-    typeof navigator === 'undefined'
-      ? true
-      : navigator.onLine
+    typeof navigator === 'undefined' ? true : navigator.onLine
   )
 
   useEffect(() => {
-    const handleOnline = () => setOnline(true)
-    const handleOffline = () => setOnline(false)
+    const syncStatus = () => setOnline(navigator.onLine)
 
-    window.addEventListener('online', handleOnline)
-    window.addEventListener('offline', handleOffline)
+    window.addEventListener('online', syncStatus)
+    window.addEventListener('offline', syncStatus)
+    window.addEventListener('pageshow', syncStatus)
+    window.addEventListener('focus', syncStatus)
 
     return () => {
-      window.removeEventListener('online', handleOnline)
-      window.removeEventListener('offline', handleOffline)
+      window.removeEventListener('online', syncStatus)
+      window.removeEventListener('offline', syncStatus)
+      window.removeEventListener('pageshow', syncStatus)
+      window.removeEventListener('focus', syncStatus)
     }
   }, [])
 
@@ -142,8 +180,8 @@ function NetworkStatus() {
       aria-live="polite"
     >
       <span className="xvr-network-dot" />
-      اتصال اینترنت برقرار نیست
-      <span>اطلاعات جدید همگام‌سازی نمی‌شوند</span>
+      <strong>اتصال اینترنت برقرار نیست</strong>
+      <span>تغییرات جدید تا بازگشت اتصال با سرور همگام نمی‌شوند.</span>
     </div>
   )
 }
@@ -154,92 +192,116 @@ function NetworkStatus() {
 
 function ServiceWorkerManager() {
   const [updateReady, setUpdateReady] = useState(false)
+  const [applying, setApplying] = useState(false)
+  const registrationRef = useRef<ServiceWorkerRegistration | null>(null)
+  const reloadTimerRef = useRef<number | null>(null)
+  const hasReloadedRef = useRef(false)
 
   useEffect(() => {
-    if (
-      !import.meta.env.PROD ||
-      !('serviceWorker' in navigator)
-    ) {
-      return
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+
+    let disposed = false
+    let registration: ServiceWorkerRegistration | null = null
+    let updateInterval: number | null = null
+
+    const inspectWaitingWorker = () => {
+      if (
+        !disposed &&
+        registration?.waiting &&
+        navigator.serviceWorker.controller
+      ) {
+        setUpdateReady(true)
+      }
     }
 
-    let mounted = true
-    let registration: ServiceWorkerRegistration | undefined
-
     const handleControllerChange = () => {
-      if (mounted) {
-        window.location.reload()
+      if (disposed || hasReloadedRef.current) return
+      hasReloadedRef.current = true
+
+      if (reloadTimerRef.current !== null) {
+        window.clearTimeout(reloadTimerRef.current)
+        reloadTimerRef.current = null
+      }
+
+      window.location.reload()
+    }
+
+    const handleUpdateFound = () => {
+      const installing = registration?.installing
+      if (!installing) return
+
+      const handleStateChange = () => {
+        if (installing.state === 'installed') {
+          inspectWaitingWorker()
+          installing.removeEventListener('statechange', handleStateChange)
+        }
+
+        if (installing.state === 'redundant') {
+          installing.removeEventListener('statechange', handleStateChange)
+        }
+      }
+
+      installing.addEventListener('statechange', handleStateChange)
+    }
+
+    const checkForUpdates = async () => {
+      if (
+        disposed ||
+        !registration ||
+        !navigator.onLine ||
+        document.visibilityState === 'hidden'
+      ) return
+
+      try {
+        await registration.update()
+        inspectWaitingWorker()
+      } catch (error) {
+        console.warn('[XVR] Update check failed:', error)
+      }
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        inspectWaitingWorker()
+        void checkForUpdates()
       }
     }
 
     const registerWorker = async () => {
       try {
-        registration = await navigator.serviceWorker.register(
+        const nextRegistration = await navigator.serviceWorker.register(
           '/sw.js',
-          {
-            updateViaCache: 'none',
-          }
+          { updateViaCache: 'none' }
         )
 
-        if (!mounted) return
+        if (disposed) return
 
-        const inspectWorker = () => {
-          const waiting = registration?.waiting
+        registration = nextRegistration
+        registrationRef.current = nextRegistration
 
-          if (waiting && navigator.serviceWorker.controller) {
-            setUpdateReady(true)
-          }
-        }
-
-        inspectWorker()
-
-        registration.addEventListener(
-          'updatefound',
-          () => {
-            const installing = registration?.installing
-
-            if (!installing) return
-
-            installing.addEventListener(
-              'statechange',
-              () => {
-                if (
-                  installing.state === 'installed' &&
-                  navigator.serviceWorker.controller
-                ) {
-                  if (mounted) {
-                    setUpdateReady(true)
-                  }
-                }
-              }
-            )
-          }
-        )
-
+        nextRegistration.addEventListener('updatefound', handleUpdateFound)
         navigator.serviceWorker.addEventListener(
           'controllerchange',
           handleControllerChange
         )
+        window.addEventListener('online', checkForUpdates)
+        document.addEventListener('visibilitychange', handleVisibilityChange)
 
-        const updateInterval = window.setInterval(() => {
-          registration?.update().catch(error => {
-            console.warn('[XVR] Update check failed:', error)
-          })
-        }, 60 * 60 * 1000)
+        inspectWaitingWorker()
+        void checkForUpdates()
 
-        return () => window.clearInterval(updateInterval)
+        updateInterval = window.setInterval(
+          () => void checkForUpdates(),
+          30 * 60 * 1000
+        )
       } catch (error) {
-        console.warn('[XVR] Service Worker registration failed:', error)
+        if (!disposed) {
+          console.warn('[XVR] Service Worker registration failed:', error)
+        }
       }
     }
 
-    let cleanupInterval: (() => void) | undefined
-
-    const start = () => {
-      registerWorker().then(cleanup => {
-        cleanupInterval = cleanup
-      })
-    }
+    const start = () => void registerWorker()
 
     if (document.readyState === 'complete') {
       start()
@@ -248,29 +310,45 @@ function ServiceWorkerManager() {
     }
 
     return () => {
-      mounted = false
-      cleanupInterval?.()
+      disposed = true
+      registrationRef.current = null
       window.removeEventListener('load', start)
+      window.removeEventListener('online', checkForUpdates)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
       navigator.serviceWorker.removeEventListener(
         'controllerchange',
         handleControllerChange
       )
+      registration?.removeEventListener('updatefound', handleUpdateFound)
+
+      if (updateInterval !== null) window.clearInterval(updateInterval)
+      if (reloadTimerRef.current !== null) {
+        window.clearTimeout(reloadTimerRef.current)
+        reloadTimerRef.current = null
+      }
     }
   }, [])
 
-  const refresh = async () => {
-    try {
-      if (registration?.waiting) {
-        registration.waiting.postMessage({
-          type: 'SKIP_WAITING',
-        })
-      } else {
-        window.location.reload()
-      }
-    } catch (error) {
-      console.error('[XVR] Update activation failed:', error)
+  const refresh = () => {
+    const waitingWorker = registrationRef.current?.waiting
+
+    if (!waitingWorker) {
       window.location.reload()
+      return
     }
+
+    setApplying(true)
+
+    if (reloadTimerRef.current !== null) {
+      window.clearTimeout(reloadTimerRef.current)
+    }
+
+    // The current sw.js listens for this exact message name.
+    waitingWorker.postMessage({ type: 'XVR_SKIP_WAITING' })
+
+    reloadTimerRef.current = window.setTimeout(() => {
+      if (!hasReloadedRef.current) window.location.reload()
+    }, 8000)
   }
 
   if (!updateReady) return null
@@ -286,8 +364,8 @@ function ServiceWorkerManager() {
         <span>برای دریافت آخرین تغییرات، برنامه را تازه‌سازی کن.</span>
       </div>
 
-      <button onClick={refresh}>
-        به‌روزرسانی
+      <button onClick={refresh} disabled={applying} type="button">
+        {applying ? 'در حال به‌روزرسانی...' : 'به‌روزرسانی'}
       </button>
     </div>
   )
@@ -299,7 +377,7 @@ function ServiceWorkerManager() {
 
 function StartupScreen() {
   return (
-    <div className="xvr-startup">
+    <div className="xvr-startup" role="status" aria-live="polite" aria-label="در حال راه‌اندازی XVR">
       <div className="xvr-startup-glow" />
 
       <div className="xvr-startup-content">
@@ -317,7 +395,7 @@ function StartupScreen() {
 
         <p>{APP_SUBTITLE}</p>
 
-        <div className="xvr-loading-track">
+        <div className="xvr-loading-track" aria-hidden="true">
           <div className="xvr-loading-progress" />
         </div>
 
@@ -383,6 +461,12 @@ const styles = `
   --xvr-black: #08090c;
   --xvr-panel: #111318;
   --xvr-muted: #92949c;
+  color-scheme: dark;
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--xvr-gold-light);
+  outline-offset: 3px;
 }
 
 .xvr-startup,
@@ -590,6 +674,17 @@ const styles = `
   letter-spacing: 3px;
 }
 
+.xvr-error-code {
+  display: inline-block;
+  margin: 4px 0 12px;
+  padding: 5px 10px;
+  border: 1px solid rgba(217,173,82,.2);
+  border-radius: 8px;
+  color: var(--xvr-gold-light);
+  background: rgba(217,173,82,.06);
+  font: 11px ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
 .xvr-error-card h1 {
   margin: 28px 0 12px;
   font-size: 19px;
@@ -611,6 +706,13 @@ const styles = `
   font-weight: 800;
   cursor: pointer;
   transition: .2s ease;
+}
+
+.xvr-primary-button:disabled,
+.xvr-secondary-button:disabled,
+.xvr-update-banner button:disabled {
+  opacity: .55;
+  cursor: wait;
 }
 
 .xvr-primary-button {
