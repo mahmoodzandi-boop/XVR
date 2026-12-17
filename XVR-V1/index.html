@@ -1,16 +1,637 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0b0d" />
-    <meta name="description" content="سامانه مدیریت باشگاه فوتسال ورجا — XVR 1.2 | VERJA FUTSAL CLUB" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <title>XVR 1.2 | VERJA FUTSAL CLUB 1.1 | VERJA FUTSAL CLUB</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<html lang="fa" dir="rtl" data-theme="dark">
+<head>
+  <!-- ==================================================
+       XVR | VERJA FUTSAL CLUB
+       PREMIUM APPLICATION FOUNDATION
+  =================================================== -->
+
+  <!-- CORE DOCUMENT -->
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5"
+  />
+
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#08090c" />
+  <meta name="background-color" content="#08090c" />
+
+  <title>XVR | VERJA FUTSAL CLUB</title>
+
+  <meta
+    name="description"
+    content="XVR؛ پلتفرم اختصاصی مدیریت، ارتباط، تمرین و پیشرفت باشگاه فوتسال ورجا."
+  />
+
+  <meta
+    name="keywords"
+    content="XVR, VERJA, FUTSAL, فوتسال ورجا, مدیریت باشگاه, فوتبال"
+  />
+
+  <meta name="author" content="VERJA FUTSAL CLUB" />
+  <meta name="application-name" content="XVR" />
+  <meta name="generator" content="XVR Platform" />
+
+  <!-- ==================================================
+       MOBILE EXPERIENCE
+  =================================================== -->
+
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <meta
+    name="apple-mobile-web-app-capable"
+    content="yes"
+  />
+
+  <meta
+    name="apple-mobile-web-app-status-bar-style"
+    content="black-translucent"
+  />
+
+  <meta
+    name="apple-mobile-web-app-title"
+    content="XVR"
+  />
+
+  <meta
+    name="format-detection"
+    content="telephone=no, date=no, email=no, address=no"
+  />
+
+  <meta name="HandheldFriendly" content="true" />
+
+  <!-- ==================================================
+       SOCIAL SHARING
+  =================================================== -->
+
+  <meta property="og:type" content="website" />
+
+  <meta
+    property="og:title"
+    content="XVR | VERJA FUTSAL CLUB"
+  />
+
+  <meta
+    property="og:description"
+    content="خانه دیجیتال باشگاه فوتسال ورجا؛ جایی برای تمرین، رقابت و پیشرفت."
+  />
+
+  <meta
+    property="og:site_name"
+    content="XVR"
+  />
+
+  <meta
+    property="og:locale"
+    content="fa_IR"
+  />
+
+  <meta
+    name="twitter:card"
+    content="summary"
+  />
+
+  <meta
+    name="twitter:title"
+    content="XVR | VERJA FUTSAL CLUB"
+  />
+
+  <meta
+    name="twitter:description"
+    content="VERJA FUTSAL CLUB — Built for Champions."
+  />
+
+  <!-- ==================================================
+       ICONS & APPLICATION IDENTITY
+  =================================================== -->
+
+  <link
+    rel="icon"
+    href="/icon.svg"
+    type="image/svg+xml"
+  />
+
+  <link
+    rel="apple-touch-icon"
+    href="/icon.svg"
+  />
+
+  <link
+    rel="manifest"
+    href="/manifest.webmanifest"
+  />
+
+  <!-- ==================================================
+       SECURITY & RESOURCE POLICY
+  =================================================== -->
+
+  <meta
+    name="referrer"
+    content="strict-origin-when-cross-origin"
+  />
+
+  <!-- ==================================================
+       CRITICAL STARTUP STYLES
+  =================================================== -->
+
+  <style>
+    :root {
+      color-scheme: dark;
+
+      --xvr-black: #08090c;
+      --xvr-black-soft: #0c0e12;
+      --xvr-panel: #11141a;
+
+      --xvr-gold: #d7ad58;
+      --xvr-gold-light: #ffe4a3;
+      --xvr-gold-dark: #88652e;
+
+      --xvr-white: #f7f7f8;
+      --xvr-muted: #9297a2;
+
+      --xvr-border: rgba(215, 173, 88, .15);
+
+      --xvr-font: Tahoma, Arial, sans-serif;
+
+      --xvr-safe-top: env(safe-area-inset-top, 0px);
+      --xvr-safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      min-width: 320px;
+      min-height: 100%;
+      background: var(--xvr-black);
+      scroll-behavior: smooth;
+      text-size-adjust: 100%;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      min-height: 100dvh;
+
+      margin: 0;
+      padding: 0;
+
+      overflow-x: hidden;
+
+      color: var(--xvr-white);
+      background: var(--xvr-black);
+
+      font-family: var(--xvr-font);
+      direction: rtl;
+
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+
+      overscroll-behavior-y: contain;
+    }
+
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+    }
+
+    button {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    a {
+      color: inherit;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    img,
+    svg {
+      max-width: 100%;
+    }
+
+    ::selection {
+      color: #08090c;
+      background: var(--xvr-gold-light);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--xvr-gold-light);
+      outline-offset: 3px;
+    }
+
+    /* STARTUP BACKGROUND */
+
+    #root {
+      min-height: 100vh;
+      min-height: 100dvh;
+      isolation: isolate;
+    }
+
+    .xvr-html-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      overflow: hidden;
+
+      background:
+        radial-gradient(
+          circle at 50% 45%,
+          rgba(215, 173, 88, .12),
+          transparent 38%
+        ),
+        linear-gradient(
+          145deg,
+          #08090c,
+          #101218 55%,
+          #07080a
+        );
+
+      transition:
+        opacity .35s ease,
+        visibility .35s ease;
+    }
+
+    .xvr-html-loader::before {
+      content: "";
+
+      position: absolute;
+      inset: 0;
+
+      opacity: .14;
+
+      background-image:
+        linear-gradient(
+          rgba(255,255,255,.035) 1px,
+          transparent 1px
+        ),
+        linear-gradient(
+          90deg,
+          rgba(255,255,255,.035) 1px,
+          transparent 1px
+        );
+
+      background-size: 42px 42px;
+
+      mask-image:
+        radial-gradient(
+          ellipse at center,
+          black,
+          transparent 80%
+        );
+    }
+
+    .xvr-loader-content {
+      position: relative;
+      z-index: 2;
+
+      width: min(90%, 380px);
+
+      display: flex;
+      align-items: center;
+      flex-direction: column;
+
+      text-align: center;
+    }
+
+    .xvr-loader-emblem {
+      width: 118px;
+      height: 118px;
+
+      display: grid;
+      place-items: center;
+
+      position: relative;
+
+      border: 1px solid rgba(215, 173, 88, .5);
+      border-radius: 30px;
+
+      background:
+        linear-gradient(
+          145deg,
+          rgba(255,255,255,.08),
+          rgba(255,255,255,.015)
+        );
+
+      box-shadow:
+        0 0 50px rgba(215, 173, 88, .13),
+        inset 0 0 25px rgba(215, 173, 88, .06);
+
+      animation: xvr-loader-float 3s ease-in-out infinite;
+    }
+
+    .xvr-loader-emblem::before {
+      content: "XVR";
+
+      color: var(--xvr-gold-light);
+
+      font-size: 39px;
+      font-weight: 1000;
+      letter-spacing: -3px;
+
+      text-shadow:
+        0 0 20px rgba(215, 173, 88, .35);
+    }
+
+    .xvr-loader-emblem::after {
+      content: "♛";
+
+      position: absolute;
+      top: -20px;
+
+      color: var(--xvr-gold);
+      font-size: 25px;
+    }
+
+    .xvr-loader-title {
+      margin-top: 30px;
+
+      color: var(--xvr-gold-light);
+
+      font-size: 28px;
+      font-weight: 950;
+      letter-spacing: 5px;
+    }
+
+    .xvr-loader-subtitle {
+      margin-top: 8px;
+
+      color: var(--xvr-muted);
+
+      font-size: 10px;
+      letter-spacing: 3px;
+    }
+
+    .xvr-loader-track {
+      width: 180px;
+      height: 3px;
+
+      margin-top: 35px;
+
+      overflow: hidden;
+
+      border-radius: 20px;
+      background: rgba(255,255,255,.1);
+    }
+
+    .xvr-loader-progress {
+      width: 45%;
+      height: 100%;
+
+      border-radius: inherit;
+
+      background:
+        linear-gradient(
+          90deg,
+          var(--xvr-gold-dark),
+          var(--xvr-gold-light),
+          var(--xvr-gold-dark)
+        );
+
+      animation: xvr-loader-progress 1.4s ease-in-out infinite;
+    }
+
+    .xvr-loader-caption {
+      margin-top: 15px;
+
+      color: #999;
+
+      font-size: 11px;
+    }
+
+    .xvr-loader-footer {
+      position: absolute;
+      bottom: 25px;
+
+      color: rgba(215, 173, 88, .45);
+
+      font-size: 9px;
+      letter-spacing: 3px;
+    }
+
+    @keyframes xvr-loader-float {
+      0%, 100% {
+        transform: translateY(0) rotate(-3deg);
+      }
+
+      50% {
+        transform: translateY(-9px) rotate(0);
+      }
+    }
+
+    @keyframes xvr-loader-progress {
+      from {
+        transform: translateX(120%);
+      }
+
+      to {
+        transform: translateX(-230%);
+      }
+    }
+
+    /* ACCESSIBILITY */
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+
+    /* MOBILE OPTIMIZATION */
+
+    @media (max-width: 600px) {
+      html,
+      body {
+        width: 100%;
+        overflow-x: hidden;
+      }
+
+      body {
+        padding-bottom: var(--xvr-safe-bottom);
+      }
+
+      .xvr-loader-emblem {
+        width: 100px;
+        height: 100px;
+        border-radius: 26px;
+      }
+
+      .xvr-loader-emblem::before {
+        font-size: 34px;
+      }
+
+      .xvr-loader-title {
+        font-size: 24px;
+      }
+    }
+
+    /* DESKTOP OPTIMIZATION */
+
+    @media (min-width: 1200px) {
+      body {
+        overscroll-behavior-x: none;
+      }
+    }
+
+    /* HIDE LOADER AFTER APPLICATION STARTS */
+
+    .xvr-html-loader.xvr-loader-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+  </style>
+
+  <!-- ==================================================
+       APPLICATION ENTRY
+  =================================================== -->
+</head>
+
+<body>
+  <!-- INITIAL LOADING EXPERIENCE -->
+
+  <div
+    id="xvr-initial-loader"
+    class="xvr-html-loader"
+    role="status"
+    aria-live="polite"
+    aria-label="در حال بارگذاری XVR"
+  >
+    <div class="xvr-loader-content">
+
+      <div
+        class="xvr-loader-emblem"
+        aria-hidden="true"
+      ></div>
+
+      <div class="xvr-loader-title">
+        XVR
+      </div>
+
+      <div class="xvr-loader-subtitle">
+        VERJA FUTSAL CLUB
+      </div>
+
+      <div class="xvr-loader-track">
+        <div class="xvr-loader-progress"></div>
+      </div>
+
+      <div class="xvr-loader-caption">
+        در حال آماده‌سازی تجربه XVR...
+      </div>
+
+    </div>
+
+    <div class="xvr-loader-footer">
+      BUILT FOR CHAMPIONS
+    </div>
+  </div>
+
+  <!-- REACT ROOT -->
+
+  <div id="root"></div>
+
+  <noscript>
+    <div
+      style="
+        position:fixed;
+        inset:0;
+        z-index:1000000;
+        display:grid;
+        place-items:center;
+        padding:24px;
+        background:#08090c;
+        color:#ffe3a0;
+        text-align:center;
+        font-family:Tahoma,Arial,sans-serif;
+        direction:rtl;
+      "
+    >
+      برای استفاده از XVR باید JavaScript مرورگر فعال باشد.
+    </div>
+  </noscript>
+
+  <!-- ==================================================
+       STARTUP HANDSHAKE
+  =================================================== -->
+
+  <script>
+    (() => {
+      'use strict';
+
+      const loader = document.getElementById(
+        'xvr-initial-loader'
+      );
+
+      if (!loader) return;
+
+      let completed = false;
+
+      const hideLoader = () => {
+        if (completed) return;
+
+        completed = true;
+
+        loader.classList.add('xvr-loader-hidden');
+
+        window.setTimeout(() => {
+          loader.remove();
+        }, 450);
+      };
+
+      window.addEventListener(
+        'xvr:app-ready',
+        hideLoader,
+        { once: true }
+      );
+
+      window.addEventListener(
+        'error',
+        event => {
+          console.error('[XVR HTML]', event.message);
+        }
+      );
+
+      window.addEventListener(
+        'unhandledrejection',
+        event => {
+          console.error('[XVR Promise]', event.reason);
+        }
+      );
+
+      window.setTimeout(() => {
+        if (!completed) {
+          loader.classList.add('xvr-loader-slow');
+        }
+      }, 12000);
+
+      window.__XVR_HIDE_INITIAL_LOADER__ = hideLoader;
+    })();
+  </script>
+
+  <!-- MAIN REACT APPLICATION -->
+
+  <script
+    type="module"
+    src="/src/main.tsx"
+  ></script>
+</body>
 </html>
