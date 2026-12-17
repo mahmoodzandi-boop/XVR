@@ -5,16 +5,21 @@
   "version": "1.2.1",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.19.0"
   },
   "scripts": {
     "dev": "node server.mjs",
     "dev:vite": "vite --host 0.0.0.0 --port 8787",
+    "dev:cloudflare": "wrangler dev",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty",
     "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "check": "npm run typecheck && npm run lint",
+    "check:ci": "npm run check && npm run build",
     "preview": "vite preview --host 0.0.0.0 --port 8787 --strictPort",
-    "deploy": "npm run build && npx wrangler deploy"
+    "cf:types": "wrangler types",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -22,12 +27,14 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261214.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.97.0",
     "typescript": "~7.0.2",
-    "vite": "^8.4.3"
+    "vite": "^8.4.4",
+    "wrangler": "^4.173.1"
   }
 }
