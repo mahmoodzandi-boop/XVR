@@ -338,10 +338,19 @@ export default function TacticsStudio({
     ...away.map(a => ({ ...a, side: 'away' as Side }))
   ], [home, away])
 
-  const selectedTactic = tactics.find(t => t.id === selectedId)
+  const selectedTactic = useMemo(
+    () => tactics.find(t => t.id === selectedId),
+    [tactics, selectedId]
+  )
 
-  const availablePlayers = players.filter(
-    p => !home.some(a => a.id === p.id)
+  const homePlayerIds = useMemo(
+    () => new Set(home.map(actor => actor.id)),
+    [home]
+  )
+
+  const availablePlayers = useMemo(
+    () => players.filter(player => !homePlayerIds.has(player.id)),
+    [players, homePlayerIds]
   )
 
   const stopPlayback = () => {
@@ -626,8 +635,8 @@ export default function TacticsStudio({
       return
     }
 
-    if (!home.length) {
-      alert('حداقل یک بازیکن از ورجا باید در زمین باشد.')
+    if (home.length !== 5) {
+      alert('برای ذخیره تاکتیک، باید دقیقاً ۵ بازیکن ورجا در زمین باشند.')
       return
     }
 
