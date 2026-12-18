@@ -180,7 +180,7 @@ const MAX_AUDIT_RETURN = 100;
 const PREFIX = "\u2063XVR1:";
 
 const MAX_MESSAGES = 1000;
-const MAX_MESSAGE_LENGTH = 2000;
+const MAX_MESSAGE_LENGTH = 8000;
 const MAX_DATA_SIZE = 5 * 1024 * 1024;
 
 const MAX_LOGIN_ATTEMPTS = 8;
@@ -2990,7 +2990,7 @@ export class ChatRoom {
         typeof action.query === "string" &&
         action.query.length <= 300 &&
         typeof action.answer === "string" &&
-        action.answer.length <= 1100
+        action.answer.length <= 4500
       );
     }
 
@@ -3079,7 +3079,7 @@ export class ChatRoom {
       input.type !== "message" ||
       typeof input.text !== "string" ||
       !input.text.trim() ||
-      input.text.length > 1500
+      input.text.length > 7000
     ) {
       return;
     }
