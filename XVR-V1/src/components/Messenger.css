@@ -1029,3 +1029,204 @@
     width: 100%;
   }
 }
+
+/* ==========================================================================
+   SHIRON + MESSENGER VISUAL REFINEMENT
+   Keeps the existing chat controls and responsive layout intact.
+========================================================================== */
+
+.messenger-shell.xvr-advanced {
+  border-color: rgba(217, 180, 93, .28);
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(217, 180, 93, .105), transparent 48%),
+    linear-gradient(160deg, #151718 0%, #0d0f10 70%);
+  box-shadow:
+    0 22px 58px rgba(0, 0, 0, .3),
+    inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+
+.messenger-shell .messenger-top {
+  border-bottom-color: rgba(217, 180, 93, .2);
+  background: linear-gradient(105deg, rgba(217, 180, 93, .105), rgba(255, 255, 255, .018) 65%, rgba(0, 0, 0, .08));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.messenger-shell .messenger-avatar {
+  box-shadow:
+    0 0 0 5px rgba(217, 180, 93, .035),
+    0 8px 24px rgba(0, 0, 0, .22),
+    inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+
+.messenger-shell .message-list {
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(217, 180, 93, .055) 1px, transparent 0),
+    radial-gradient(ellipse at 50% 0%, rgba(217, 180, 93, .045), transparent 58%);
+  background-size: 24px 24px, 100% 100%;
+}
+
+.messenger-shell .message-bubble {
+  border-color: rgba(255, 255, 255, .085);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .17), inset 0 1px 0 rgba(255, 255, 255, .025);
+  transition:
+    border-color 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.messenger-shell .message-bubble.mine {
+  border-color: rgba(217, 180, 93, .28);
+  background: linear-gradient(145deg, rgba(151, 119, 53, .24), rgba(74, 60, 34, .2));
+}
+
+.messenger-shell .message-bubble.shiron-message {
+  border-color: rgba(217, 180, 93, .4);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(217, 180, 93, .11), transparent 55%),
+    linear-gradient(145deg, rgba(34, 31, 24, .98), rgba(18, 20, 19, .98));
+  box-shadow:
+    inset -3px 0 0 rgba(217, 180, 93, .62),
+    0 10px 26px rgba(0, 0, 0, .2);
+}
+
+.messenger-shell .message-bubble:hover {
+  border-color: rgba(217, 180, 93, .25);
+}
+
+.messenger-shell .message-bubble.shiron-message:hover {
+  border-color: rgba(217, 180, 93, .52);
+}
+
+.messenger-shell .xvr-message-author b {
+  letter-spacing: .05px;
+}
+
+.messenger-shell .xvr-message-author span {
+  border-color: rgba(217, 180, 93, .22);
+  background: rgba(217, 180, 93, .075);
+}
+
+.messenger-shell .xvr-message-actions {
+  border-top-color: rgba(255, 255, 255, .075);
+}
+
+.messenger-shell .xvr-message-actions button,
+.messenger-shell .xvr-reactions button {
+  min-height: 30px;
+  border-color: rgba(217, 180, 93, .19);
+  transition:
+    color 150ms ease,
+    background 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.messenger-shell .xvr-message-actions button:focus-visible,
+.messenger-shell .xvr-reactions button:focus-visible,
+.messenger-shell .xvr-tool:focus-visible,
+.messenger-shell .xvr-ai-switch:focus-visible {
+  outline: 2px solid #e6c36f;
+  outline-offset: 2px;
+}
+
+.messenger-shell .xvr-compose {
+  border-top-color: rgba(217, 180, 93, .22);
+  background: linear-gradient(100deg, rgba(217, 180, 93, .045), rgba(10, 12, 12, .98) 42%);
+}
+
+.messenger-shell .xvr-compose textarea {
+  border-color: rgba(217, 180, 93, .23);
+  background: rgba(255, 255, 255, .052);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.messenger-shell .xvr-compose textarea:focus {
+  border-color: rgba(230, 195, 111, .72);
+  background: rgba(255, 255, 255, .065);
+  box-shadow: 0 0 0 3px rgba(217, 180, 93, .1);
+}
+
+.messenger-shell .xvr-ai-switch {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+
+.messenger-shell .shiron-private-note {
+  background: linear-gradient(90deg, rgba(217, 180, 93, .065), rgba(217, 180, 93, .025));
+}
+
+.messenger-shell .shiron-rich-content {
+  font-size: 12.5px;
+  line-height: 2;
+}
+
+.messenger-shell .shiron-rich-content h3,
+.messenger-shell .shiron-rich-content h4,
+.messenger-shell .shiron-rich-content h5 {
+  letter-spacing: -.1px;
+}
+
+.messenger-shell .shiron-action-card {
+  border-color: rgba(217, 180, 93, .38);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(217, 180, 93, .1), transparent 62%),
+    linear-gradient(145deg, rgba(34, 30, 21, .7), rgba(0, 0, 0, .18));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .16);
+}
+
+.messenger-shell .shiron-action-confirm {
+  box-shadow: 0 7px 18px rgba(198, 155, 72, .12), inset 0 1px 0 rgba(255, 255, 255, .25);
+  transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+
+.messenger-shell .shiron-action-confirm:not(:disabled):hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(198, 155, 72, .18);
+}
+
+.messenger-shell :where(button, textarea, select):focus-visible {
+  outline: 2px solid #e6c36f;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .messenger-shell .messenger-top {
+    flex-wrap: wrap;
+  }
+
+  .messenger-shell .messenger-heading {
+    flex: 1 1 110px;
+  }
+
+  .messenger-shell .shiron-rich-content {
+    font-size: 11.5px;
+  }
+
+  .messenger-shell .message-bubble.shiron-message {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .messenger-shell .message-bubble:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .22);
+  }
+
+  .messenger-shell .xvr-message-actions button:hover,
+  .messenger-shell .xvr-reactions button:hover {
+    transform: translateY(-1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .messenger-shell .message-bubble,
+  .messenger-shell .xvr-message-actions button,
+  .messenger-shell .xvr-reactions button,
+  .messenger-shell .shiron-action-confirm {
+    transition: none !important;
+  }
+}
