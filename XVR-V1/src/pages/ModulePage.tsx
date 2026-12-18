@@ -1110,4 +1110,4 @@ function Settings({
   )
 }
 
-function ModulePage(
+export default memo(ModulePage)
