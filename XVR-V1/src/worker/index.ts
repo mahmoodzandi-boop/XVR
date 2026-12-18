@@ -1860,7 +1860,7 @@ export class ChatRoom {
     const clubContext = buildShironClubContext(
       appData,
       user,
-      { includeFinance }
+      { includeFinance, scope }
     );
 
     const memoryContext = JSON.stringify({
