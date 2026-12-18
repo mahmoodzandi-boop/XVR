@@ -18,7 +18,7 @@ import '../styles/global.css'
 
 const APP_NAME = 'XVR'
 const APP_SUBTITLE = 'VERJA FUTSAL CLUB'
-const APP_VERSION = '3.2.1'
+const APP_VERSION = '3.2.2'
 
 /* =====================================================
    ERROR BOUNDARY
