@@ -534,8 +534,6 @@ function XvrRuntimeRoot() {
 /* =====================================================
    MOUNT APPLICATION
 ===================================================== */
-   MOUNT APPLICATION
-===================================================== */
 
 const rootElement = document.getElementById('root')
 
