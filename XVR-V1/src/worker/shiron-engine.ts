@@ -70,7 +70,7 @@ function hasRecipientAccess(
   raw: DataRecord,
   user: ShironContextUser
 ): boolean {
-  if (isPrivileged(contextUser)) return true;
+  if (isPrivileged(user)) return true;
 
   const recipients = raw.recipientIds;
   if (!Array.isArray(recipients) || recipients.length === 0) {
