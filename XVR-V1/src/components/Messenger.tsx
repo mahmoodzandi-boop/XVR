@@ -143,24 +143,57 @@ function replayHistory(messages: Message[]) {
 
 
 function renderShironInline(value: string): ReactNode[] {
-  const parts = value.split(/(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|\x60[^\x60]+\x60)/g)
+  const output: ReactNode[] = []
+  let remaining = value
+  let key = 0
 
-  return parts.filter(Boolean).map((part, index) => {
-    if (part.startsWith('**') && part.endsWith('**')) {
-      return <strong key={index}>{part.slice(2, -2)}</strong>
+  while (remaining.length > 0) {
+    const markers = [
+      { token: '**', kind: 'bold' },
+      { token: String.fromCharCode(96), kind: 'code' },
+      { token: '*', kind: 'italic' }
+    ]
+    const found = markers
+      .map(marker => ({ ...marker, index: remaining.indexOf(marker.token) }))
+      .filter(marker => marker.index >= 0)
+      .sort((a, b) => a.index - b.index)[0]
+
+    if (!found) {
+      output.push(<span key={key++}>{remaining}</span>)
+      break
     }
-    if (part.startsWith('*') && part.endsWith('*')) {
-      return <em key={index}>{part.slice(1, -1)}</em>
+
+    if (found.index > 0) {
+      output.push(<span key={key++}>{remaining.slice(0, found.index)}</span>)
+      remaining = remaining.slice(found.index)
     }
-    if (part.startsWith('`') && part.endsWith('`')) {
-      return <code className="shiron-inline-code" key={index}>{part.slice(1, -1)}</code>
+
+    const closing = remaining.indexOf(found.token, found.token.length)
+    if (closing < found.token.length) {
+      output.push(<span key={key++}>{remaining.slice(0, found.token.length)}</span>)
+      remaining = remaining.slice(found.token.length)
+      continue
     }
-    return <span key={index}>{part}</span>
-  })
+
+    const content = remaining.slice(found.token.length, closing)
+    if (found.kind === 'bold') {
+      output.push(<strong key={key++}>{content}</strong>)
+    } else if (found.kind === 'italic') {
+      output.push(<em key={key++}>{content}</em>)
+    } else {
+      output.push(<code className="shiron-inline-code" key={key++}>{content}</code>)
+    }
+    remaining = remaining.slice(closing + found.token.length)
+  }
+
+  return output
 }
 
 function splitMarkdownTableRow(line: string): string[] {
-  return line.trim().replace(/^\\|/, '').replace(/\\|$/, '').split('|').map(cell => cell.trim())
+  let value = line.trim()
+  if (value.startsWith('|')) value = value.slice(1)
+  if (value.endsWith('|')) value = value.slice(0, -1)
+  return value.split('|').map(cell => cell.trim())
 }
 
 function isMarkdownTableDivider(line: string): boolean {
