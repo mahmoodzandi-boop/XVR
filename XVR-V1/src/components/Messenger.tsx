@@ -836,6 +836,13 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
     if (!value || shironBusy) return
 
     const mentionsShiron = /@?شیرون/i.test(value)
+    const repliesToShiron = Boolean(
+      reply && (
+        reply.senderIsBot ||
+        reply.senderId === 'shiron' ||
+        reply.senderName.trim() === 'شیرون'
+      )
+    )
 
     if (assistantMode) {
       const question = value.replace(/@?شیرون/gi, '').trim()
@@ -862,7 +869,7 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
       return
     }
 
-    if (mentionsShiron) {
+    if (mentionsShiron || repliesToShiron) {
       if (!sendEnvelope({
         kind: 'message',
         text: value,
@@ -870,7 +877,9 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
         font
       })) return
 
-      const question = value.replace(/@?شیرون/gi, '').replace(/[،,:：]/g, ' ').trim()
+      const question = (mentionsShiron
+        ? value.replace(/@?شیرون/gi, '').replace(/[،,:：!؟]/g, ' ').trim()
+        : value.trim())
         || 'سلام شیرون! یه سلام به بچه‌های ورجا بده و خودت رو معرفی کن.'
 
       setText('')
@@ -1291,7 +1300,7 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
             : assistantMode
               ? 'از شیرون بپرس... (این گفتگو خصوصی است)'
               : connected
-                ? 'پیام خود را بنویسید... برای گفتگوی خصوصی با شیرون، @شیرون را بنویسید.'
+                ? 'پیام خود را بنویسید... برای صدا زدن شیرون نامش را بیاورید یا به پیامش پاسخ دهید.'
                 : 'در حال اتصال مجدد؛ می‌توانید تایپ کنید...'}
         />
         <button type="submit" className="btn primary" disabled={(!assistantMode && !connected) || !text.trim() || shironBusy}>
