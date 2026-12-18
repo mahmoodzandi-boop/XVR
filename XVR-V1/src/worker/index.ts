@@ -1987,9 +1987,9 @@ export class ChatRoom {
 
         // Keep diagnostics useful while preventing accidental credential disclosure.
         const safeErrorMessage = rawErrorMessage
-          .replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]")
-          .replace(/(?:api[_-]?key|token|authorization)\\s*[:=]\\s*[^,;\\s]+/gi, "$1=[redacted]")
-          .replace(/\\b(?:sk|cf)_[A-Za-z0-9_-]{12,}\\b/g, "[redacted]")
+          .replace(/Bearer\s+[^\s]+/gi, "Bearer [redacted]")
+          .replace(/(api[_-]?key|token|authorization)\s*[:=]\s*[^,;\s]+/gi, "$1=[redacted]")
+          .replace(/\b(?:sk|cf)_[A-Za-z0-9_-]{12,}\b/g, "[redacted]")
           .slice(0, 360);
 
         const errorCode =
