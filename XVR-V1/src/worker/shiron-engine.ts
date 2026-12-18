@@ -70,7 +70,7 @@ function hasRecipientAccess(
   raw: DataRecord,
   user: ShironContextUser
 ): boolean {
-  if (isPrivileged(user)) return true;
+  if (isPrivileged(contextUser)) return true;
 
   const recipients = raw.recipientIds;
   if (!Array.isArray(recipients) || recipients.length === 0) {
@@ -427,9 +427,12 @@ function buildPrivateFinanceSummary(
 export function buildShironClubContext(
   value: unknown,
   user: ShironContextUser,
-  options: { includeFinance?: boolean } = {}
+  options: { includeFinance?: boolean; scope?: "private" | "group" } = {}
 ): string {
   const data = asRecord(value);
+  const contextUser: ShironContextUser = options.scope === "group"
+    ? { ...user, role: "player", isOwner: false }
+    : user;
 
   if (!data) {
     return JSON.stringify({
@@ -470,14 +473,14 @@ export function buildShironClubContext(
       playerId && user.playerId && playerId === user.playerId
     );
 
-    if (playerId && (isPrivileged(user) || isOwnPlayer)) {
+    if (playerId && (isPrivileged(contextUser) || isOwnPlayer)) {
       players[index].attendedRecordedSessions =
         attendanceCounts.get(playerId) ?? 0;
     }
   }
 
   const trainings = trainingRecords.map(training =>
-    buildTrainingSnapshot(training, user, playerNames)
+    buildTrainingSnapshot(training, contextUser, playerNames)
   );
   const matches = matchRecords.map(buildMatchSnapshot);
   const tactics = records(data.tactics, 24).map(tactic =>
@@ -485,7 +488,7 @@ export function buildShironClubContext(
   );
 
   const announcements = records(data.announcements, 30)
-    .filter(item => hasRecipientAccess(item, user))
+    .filter(item => hasRecipientAccess(item, contextUser))
     .slice(-12)
     .map(item => ({
       title: safeText(item.title, 140),
@@ -504,7 +507,7 @@ export function buildShironClubContext(
 
   const challenges = records(data.challenges, 30)
     .filter(item => {
-      if (isPrivileged(user)) return true;
+      if (isPrivileged(contextUser)) return true;
       const targets = safeStringList(item.targetPlayerIds, 100);
       return targets.length === 0 ||
         Boolean(user.playerId && targets.includes(user.playerId));
@@ -558,7 +561,7 @@ export function buildShironClubContext(
     trainingAnalytics: buildTrainingAnalytics(
       allTrainingRecords,
       playerRecords,
-      user
+      contextUser
     ),
     players,
     trainings,
@@ -568,10 +571,10 @@ export function buildShironClubContext(
     videos,
     challenges,
     achievements,
-    ...(options.includeFinance && isPrivileged(user)
+    ...(options.scope !== "group" && options.includeFinance && isPrivileged(user)
       ? { privateFinance: buildPrivateFinanceSummary(data.payments, playerNames) }
       : {}),
-    privacy: options.includeFinance && isPrivileged(user)
+    privacy: options.scope !== "group" && options.includeFinance && isPrivileged(user)
       ? "این زمینه در گفتگوی خصوصیِ کاربر مجاز ارائه شده است. اطلاعات تماس، تاریخ تولد، نشانی، یادداشت‌های خصوصی و اطلاعات پزشکی حذف شده‌اند. بخش مالی محرمانه است و نباید در گفتگوی گروهی بازگو شود."
       : "اطلاعات مالی، شماره تماس، تاریخ تولد، نشانی، یادداشت‌های خصوصی، اطلاعات پزشکی، تجهیزات فردی و گزارش‌های داخلی در این زمینه ارسال نشده‌اند."
   };
