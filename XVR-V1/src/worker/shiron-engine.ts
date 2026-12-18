@@ -310,9 +310,124 @@ function buildTrainingAnalytics(
   };
 }
 
+
+function buildPrivateFinanceSummary(
+  rawPayments: unknown[],
+  playerNames: Map<string, string>
+): DataRecord {
+  let totalPaid = 0;
+  let totalDue = 0;
+  let paidCount = 0;
+  let dueCount = 0;
+
+  const byMonth = new Map<string, {
+    paid: number;
+    due: number;
+    paidCount: number;
+    dueCount: number;
+  }>();
+
+  const byPlayer = new Map<string, {
+    paid: number;
+    due: number;
+    paidCount: number;
+    dueCount: number;
+  }>();
+
+  const amountCounts = new Map<number, number>();
+
+  for (const payment of records(rawPayments, 5000)) {
+    const amount = safeNumber(payment.amount);
+    const playerId = safeText(payment.playerId, 80);
+    const month = safeText(payment.month, 80);
+
+    if (amount === undefined || amount < 0) continue;
+
+    const paid = payment.status === "پرداخت‌شده";
+    const due = payment.status === "پرداخت‌نشده";
+
+    if (!paid && !due) continue;
+
+    if (paid) {
+      totalPaid += amount;
+      paidCount += 1;
+    } else {
+      totalDue += amount;
+      dueCount += 1;
+    }
+
+    amountCounts.set(amount, (amountCounts.get(amount) ?? 0) + 1);
+
+    if (month) {
+      const current = byMonth.get(month) ?? {
+        paid: 0,
+        due: 0,
+        paidCount: 0,
+        dueCount: 0
+      };
+
+      if (paid) {
+        current.paid += amount;
+        current.paidCount += 1;
+      } else {
+        current.due += amount;
+        current.dueCount += 1;
+      }
+
+      byMonth.set(month, current);
+    }
+
+    if (playerId) {
+      const current = byPlayer.get(playerId) ?? {
+        paid: 0,
+        due: 0,
+        paidCount: 0,
+        dueCount: 0
+      };
+
+      if (paid) {
+        current.paid += amount;
+        current.paidCount += 1;
+      } else {
+        current.due += amount;
+        current.dueCount += 1;
+      }
+
+      byPlayer.set(playerId, current);
+    }
+  }
+
+  return {
+    currency: "تومان",
+    paymentRecords: paidCount + dueCount,
+    paidRecords: paidCount,
+    unpaidRecords: dueCount,
+    totalReceived: totalPaid,
+    totalOutstanding: totalDue,
+    totalRecorded: totalPaid + totalDue,
+    byMonth: [...byMonth.entries()].map(([month, values]) => ({
+      month,
+      ...values
+    })),
+    byPlayer: [...byPlayer.entries()].map(([playerId, values]) => ({
+      player: playerNames.get(playerId) ?? "بازیکن با شناسه ثبت‌نشده",
+      ...values
+    })),
+    observedPaymentAmounts: [...amountCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12)
+      .map(([amount, recordsCount]) => ({
+        amount,
+        records: recordsCount
+      })),
+    note: "این گزارش فقط از رکوردهای مالی ثبت‌شده در XVR محاسبه شده است. مبلغ‌های ثبت‌شده به‌تنهایی نرخ مصوب شهریه را ثابت نمی‌کنند؛ برای اعلام نرخ شهریه فقط از مبلغ مصوب صریح در حافظه مربی یا تأیید مستقیم مربی استفاده کن."
+  };
+}
+
 export function buildShironClubContext(
   value: unknown,
-  user: ShironContextUser
+  user: ShironContextUser,
+  options: { includeFinance?: boolean } = {}
 ): string {
   const data = asRecord(value);
 
@@ -453,7 +568,12 @@ export function buildShironClubContext(
     videos,
     challenges,
     achievements,
-    privacy: "اطلاعات مالی، شماره تماس، تاریخ تولد، نشانی، یادداشت‌های خصوصی، اطلاعات پزشکی، تجهیزات فردی و گزارش‌های داخلی در این زمینه ارسال نشده‌اند."
+    ...(options.includeFinance && isPrivileged(user)
+      ? { privateFinance: buildPrivateFinanceSummary(data.payments, playerNames) }
+      : {}),
+    privacy: options.includeFinance && isPrivileged(user)
+      ? "این زمینه در گفتگوی خصوصیِ کاربر مجاز ارائه شده است. اطلاعات تماس، تاریخ تولد، نشانی، یادداشت‌های خصوصی و اطلاعات پزشکی حذف شده‌اند. بخش مالی محرمانه است و نباید در گفتگوی گروهی بازگو شود."
+      : "اطلاعات مالی، شماره تماس، تاریخ تولد، نشانی، یادداشت‌های خصوصی، اطلاعات پزشکی، تجهیزات فردی و گزارش‌های داخلی در این زمینه ارسال نشده‌اند."
   };
 
   return JSON.stringify(context);
@@ -522,7 +642,14 @@ export const SHIRON_SYSTEM_PROMPT = [
   "تمرین‌ها باید ایمن و متناسب با سن و تجربه باشند. گرم‌کردن، استراحت، آب و افزایش تدریجی دشواری را لحاظ کن. بازیکن را به ادامهٔ تمرین با وجود درد یا آسیب تشویق نکن و تشخیص پزشکی نده. بازیکنان را با هم تحقیر یا از نظر ظاهری مقایسه نکن.",
   "",
   "دسترسی و صداقت:",
-  "هر کاربر فقط باید پاسخ متناسب با اطلاعاتی را بگیرد که در زمینهٔ همین درخواست مجاز شده است. اگر داده‌ای در دسترس نیست یا ابزار لازم وجود ندارد، شفاف بگو. در این نسخه دستیار توصیفی و تحلیلی هستی و عملیات نوشتن یا حذف در داده‌های XVR را انجام نمی‌دهی."
+  "اطلاعات مالی فقط در گفتگوی خصوصیِ مربی، مدیر یا مالک و فقط وقتی بخش privateFinance در زمینه وجود دارد قابل استفاده است. هیچ‌گاه مبلغ شهریه، فهرست بدهکاران، پرداخت بازیکنان یا گزارش مالی را در گفتگوی گروهی بیان نکن. اگر کاربر غیرمجاز است، محترمانه بگو فقط کادر مجاز می‌تواند گزارش مالی را دریافت کند.",
+  "اگر نرخ رسمی شهریه در حافظه خصوصی مربی یا دستور مستقیم او ثبت نشده و فقط تراکنش‌ها موجود است، از روی یک مبلغ یا میانگین تراکنش‌ها نرخ مصوب نساز؛ از مربی بخواه مبلغ رسمی را تأیید کند.",
+  "وقتی مربی صریحاً درخواست ساخت و انتشار اطلاعیه می‌کند، اگر موضوع و مبلغ لازم از داده یا حافظه معتبر به‌دست می‌آید، پیش‌نویس آماده کن و در پایان دقیقاً یک نشانگر ماشینی با ساختار زیر قرار بده؛ متن داخل نشانگر JSON معتبر باشد و هیچ متن اضافه‌ای داخل آن ننویس:",
+  '<SHIRON_ACTION>{"type":"create_announcement","title":"عنوان کوتاه","body":"متن نهایی اطلاعیه"}</SHIRON_ACTION>',
+  "این نشانگر فقط پیشنهاد انتشار است؛ تا زمانی که مربی دکمهٔ تأیید را نزده، هیچ اطلاعیه‌ای منتشر نشده است. مبلغ، تاریخ یا قانون مالی را حدس نزن. اگر اطلاعات لازم موجود نیست، سؤال روشن بپرس و نشانگر اقدام نساز.",
+  "در گفتگوی گروهی هیچ عملیات مدیریتی یا مالی انجام نده و هیچ پیشنهاد عملیاتی قابل‌تأییدی تولید نکن. در گروه فقط پاسخ عمومی و مناسب همه بازیکنان بده.",
+  "در حافظهٔ ذخیره‌شده فقط نکات فوتبالی، ترجیحات آموزشی و قواعد عمومی باشگاه را بازیابی کن؛ هیچ‌وقت کد ورود، رمز، شماره تلفن، نشانی، اطلاعات پزشکی یا اطلاعات هویتی حساس را به خاطر نسپار یا بازگو نکن.",
+  "در این نسخه فقط انتشار اطلاعیه از طریق ابزار رسمی و پس از تأیید مربی/مدیر/مالک فعال است. برای سایر عملیات نوشتن بگو هنوز ابزار ثبت مربوطه فعال نشده؛ هرگز وانمود نکن عملی را انجام داده‌ای."
 ].join("\n");
 
 export const SHIRON_KNOWLEDGE_CONTEXT = SHIRON_CLUB_KNOWLEDGE_FA;
