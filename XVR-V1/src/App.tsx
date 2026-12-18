@@ -28,7 +28,7 @@ import Icon from './components/Icons'
 const ModulePage = lazy(() => import('./pages/ModulePage'))
 const CoachPanel = lazy(() => import('./components/CoachPanel'))
 
-const APP_VERSION = '3.2.1'
+const APP_VERSION = '3.2.2'
 const API = '/api'
 const POLL_INTERVAL = 60000
 const API_TIMEOUT_MS = 15000
