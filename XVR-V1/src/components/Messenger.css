@@ -936,3 +936,96 @@
     font-size: 11px;
   }
 }
+
+
+/* =========================================================
+   SHIRON AGENT ACTION CARD
+========================================================= */
+
+.messenger-shell .shiron-action-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid rgba(217,180,93,.32);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(217,180,93,.095), rgba(0,0,0,.18));
+}
+
+.messenger-shell .shiron-action-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+
+.messenger-shell .shiron-action-card-head b {
+  color: #f2d89e;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.messenger-shell .shiron-action-card-head span {
+  padding: 3px 7px;
+  border: 1px solid rgba(217,180,93,.22);
+  border-radius: 999px;
+  color: #d7bd82;
+  background: rgba(217,180,93,.07);
+  font-size: 9px;
+}
+
+.messenger-shell .shiron-action-card > strong {
+  color: #fff0c9;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.messenger-shell .shiron-action-card > p {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 9px;
+  color: #eee9df;
+  background: rgba(0,0,0,.2);
+  font-size: 11px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.messenger-shell .shiron-action-card > small {
+  color: #a99c7e;
+  font-size: 9px;
+  line-height: 1.7;
+}
+
+.messenger-shell .shiron-action-confirm {
+  align-self: flex-start;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid rgba(217,180,93,.48);
+  border-radius: 10px;
+  color: #1b1710;
+  background: linear-gradient(135deg, #f1d48d, #c69b48);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 950;
+  cursor: pointer;
+}
+
+.messenger-shell .shiron-action-confirm:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .messenger-shell .shiron-action-card {
+    padding: 10px;
+  }
+
+  .messenger-shell .shiron-action-confirm {
+    width: 100%;
+  }
+}

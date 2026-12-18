@@ -1,7 +1,7 @@
 import { SHIRON_CLUB_KNOWLEDGE_FA } from "./shiron-knowledge-fa";
 
 export const SHIRON_MODEL = "@cf/qwen/qwen3.8-27b";
-export const SHIRON_ENGINE_VERSION = "1.1.0";
+export const SHIRON_ENGINE_VERSION = "1.2.0";
 
 export type ShironMessage = {
   role: "system" | "user" | "assistant";
@@ -310,11 +310,129 @@ function buildTrainingAnalytics(
   };
 }
 
+
+function buildPrivateFinanceSummary(
+  rawPayments: unknown,
+  playerNames: Map<string, string>
+): DataRecord {
+  let totalPaid = 0;
+  let totalDue = 0;
+  let paidCount = 0;
+  let dueCount = 0;
+
+  const byMonth = new Map<string, {
+    paid: number;
+    due: number;
+    paidCount: number;
+    dueCount: number;
+  }>();
+
+  const byPlayer = new Map<string, {
+    paid: number;
+    due: number;
+    paidCount: number;
+    dueCount: number;
+  }>();
+
+  const amountCounts = new Map<number, number>();
+
+  for (const payment of records(rawPayments, 5000)) {
+    const amount = safeNumber(payment.amount);
+    const playerId = safeText(payment.playerId, 80);
+    const month = safeText(payment.month, 80);
+
+    if (amount === undefined || amount < 0) continue;
+
+    const paid = payment.status === "پرداخت‌شده";
+    const due = payment.status === "پرداخت‌نشده";
+
+    if (!paid && !due) continue;
+
+    if (paid) {
+      totalPaid += amount;
+      paidCount += 1;
+    } else {
+      totalDue += amount;
+      dueCount += 1;
+    }
+
+    amountCounts.set(amount, (amountCounts.get(amount) ?? 0) + 1);
+
+    if (month) {
+      const current = byMonth.get(month) ?? {
+        paid: 0,
+        due: 0,
+        paidCount: 0,
+        dueCount: 0
+      };
+
+      if (paid) {
+        current.paid += amount;
+        current.paidCount += 1;
+      } else {
+        current.due += amount;
+        current.dueCount += 1;
+      }
+
+      byMonth.set(month, current);
+    }
+
+    if (playerId) {
+      const current = byPlayer.get(playerId) ?? {
+        paid: 0,
+        due: 0,
+        paidCount: 0,
+        dueCount: 0
+      };
+
+      if (paid) {
+        current.paid += amount;
+        current.paidCount += 1;
+      } else {
+        current.due += amount;
+        current.dueCount += 1;
+      }
+
+      byPlayer.set(playerId, current);
+    }
+  }
+
+  return {
+    currency: "تومان",
+    paymentRecords: paidCount + dueCount,
+    paidRecords: paidCount,
+    unpaidRecords: dueCount,
+    totalReceived: totalPaid,
+    totalOutstanding: totalDue,
+    totalRecorded: totalPaid + totalDue,
+    byMonth: [...byMonth.entries()].map(([month, values]) => ({
+      month,
+      ...values
+    })),
+    byPlayer: [...byPlayer.entries()].map(([playerId, values]) => ({
+      player: playerNames.get(playerId) ?? "بازیکن با شناسه ثبت‌نشده",
+      ...values
+    })),
+    observedPaymentAmounts: [...amountCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12)
+      .map(([amount, recordsCount]) => ({
+        amount,
+        records: recordsCount
+      })),
+    note: "این گزارش فقط از رکوردهای مالی ثبت‌شده در XVR محاسبه شده است. مبلغ‌های ثبت‌شده به‌تنهایی نرخ مصوب شهریه را ثابت نمی‌کنند؛ برای اعلام نرخ شهریه فقط از مبلغ مصوب صریح در حافظه مربی یا تأیید مستقیم مربی استفاده کن."
+  };
+}
+
 export function buildShironClubContext(
   value: unknown,
-  user: ShironContextUser
+  user: ShironContextUser,
+  options: { includeFinance?: boolean; scope?: "private" | "group" } = {}
 ): string {
   const data = asRecord(value);
+  const contextUser: ShironContextUser = options.scope === "group"
+    ? { ...user, role: "player", isOwner: false }
+    : user;
 
   if (!data) {
     return JSON.stringify({
@@ -355,14 +473,14 @@ export function buildShironClubContext(
       playerId && user.playerId && playerId === user.playerId
     );
 
-    if (playerId && (isPrivileged(user) || isOwnPlayer)) {
+    if (playerId && (isPrivileged(contextUser) || isOwnPlayer)) {
       players[index].attendedRecordedSessions =
         attendanceCounts.get(playerId) ?? 0;
     }
   }
 
   const trainings = trainingRecords.map(training =>
-    buildTrainingSnapshot(training, user, playerNames)
+    buildTrainingSnapshot(training, contextUser, playerNames)
   );
   const matches = matchRecords.map(buildMatchSnapshot);
   const tactics = records(data.tactics, 24).map(tactic =>
@@ -370,7 +488,7 @@ export function buildShironClubContext(
   );
 
   const announcements = records(data.announcements, 30)
-    .filter(item => hasRecipientAccess(item, user))
+    .filter(item => hasRecipientAccess(item, contextUser))
     .slice(-12)
     .map(item => ({
       title: safeText(item.title, 140),
@@ -389,7 +507,7 @@ export function buildShironClubContext(
 
   const challenges = records(data.challenges, 30)
     .filter(item => {
-      if (isPrivileged(user)) return true;
+      if (isPrivileged(contextUser)) return true;
       const targets = safeStringList(item.targetPlayerIds, 100);
       return targets.length === 0 ||
         Boolean(user.playerId && targets.includes(user.playerId));
@@ -413,6 +531,69 @@ export function buildShironClubContext(
       points: safeNumber(item.points)
     }));
 
+  const isGroupScope = options.scope === "group";
+
+  const equipmentInventory = isGroupScope
+    ? []
+    : records(data.equipment, 200)
+        .filter(item =>
+          isPrivileged(user) ||
+          Boolean(user.playerId && item.playerId === user.playerId)
+        )
+        .map(item => ({
+          player: playerNames.get(String(item.playerId ?? "")) ?? "بازیکن",
+          item: safeText(item.item, 120),
+          size: safeText(item.size, 40),
+          status: safeText(item.status, 50),
+          date: safeText(item.date, 80),
+          condition: safeText(item.condition, 50)
+        }));
+
+  const performanceRecords = isGroupScope
+    ? []
+    : records(data.performances, 300)
+        .filter(item =>
+          isPrivileged(user) ||
+          Boolean(user.playerId && item.playerId === user.playerId)
+        )
+        .map(item => ({
+          player: playerNames.get(String(item.playerId ?? "")) ?? "بازیکن",
+          rating: safeNumber(item.rating),
+          goals: safeNumber(item.goals),
+          assists: safeNumber(item.assists),
+          matchId: safeText(item.matchId, 80),
+          trainingId: safeText(item.trainingId, 80),
+          createdAt: safeText(item.createdAt, 80)
+        }));
+
+  const notificationRecords = records(data.notifications, 100)
+    .filter(item => {
+      const recipients = item.recipientIds;
+      if (isGroupScope) {
+        return !Array.isArray(recipients) || recipients.length === 0;
+      }
+      return hasRecipientAccess(item, contextUser);
+    })
+    .slice(-20)
+    .map(item => ({
+      title: safeText(item.title, 120),
+      body: safeText(item.body, 400),
+      type: safeText(item.type, 50),
+      createdAt: safeText(item.createdAt, 80),
+      priority: safeText(item.priority, 30)
+    }));
+
+  const appUpdate = asRecord(data.appUpdate);
+  const publicUpdate = appUpdate
+    ? {
+        version: safeText(appUpdate.version, 40),
+        title: safeText(appUpdate.title, 120),
+        description: safeText(appUpdate.description, 400),
+        releaseDate: safeText(appUpdate.releaseDate, 80),
+        status: safeText(appUpdate.status, 40)
+      }
+    : undefined;
+
   const activePlayers = playerRecords.filter(player =>
     player.status === "فعال"
   ).length;
@@ -428,7 +609,8 @@ export function buildShironClubContext(
     club: {
       name: safeText(club.name, 120),
       season: safeText(club.season, 80),
-      venue: safeText(club.venue, 120)
+      venue: safeText(club.venue, 120),
+      description: safeText(club.description, 240)
     },
     totals: {
       players: playerRecords.length,
@@ -443,7 +625,7 @@ export function buildShironClubContext(
     trainingAnalytics: buildTrainingAnalytics(
       allTrainingRecords,
       playerRecords,
-      user
+      contextUser
     ),
     players,
     trainings,
@@ -453,7 +635,16 @@ export function buildShironClubContext(
     videos,
     challenges,
     achievements,
-    privacy: "اطلاعات مالی، شماره تماس، تاریخ تولد، نشانی، یادداشت‌های خصوصی، اطلاعات پزشکی، تجهیزات فردی و گزارش‌های داخلی در این زمینه ارسال نشده‌اند."
+    equipmentInventory,
+    performanceRecords,
+    notifications: notificationRecords,
+    ...(publicUpdate ? { appUpdate: publicUpdate } : {}),
+    ...(options.scope !== "group" && options.includeFinance && isPrivileged(user)
+      ? { privateFinance: buildPrivateFinanceSummary(data.payments, playerNames) }
+      : {}),
+    privacy: options.scope !== "group" && options.includeFinance && isPrivileged(user)
+      ? "این زمینه در گفتگوی خصوصیِ کاربر مجاز ارائه شده است. اطلاعات تماس، تاریخ تولد، نشانی، یادداشت‌های خصوصی و اطلاعات پزشکی حذف شده‌اند. بخش مالی محرمانه است و نباید در گفتگوی گروهی بازگو شود."
+      : "اطلاعات مالی، شماره تماس، تاریخ تولد، نشانی، یادداشت‌های خصوصی، اطلاعات پزشکی، تجهیزات فردی و گزارش‌های داخلی در این زمینه ارسال نشده‌اند."
   };
 
   return JSON.stringify(context);
@@ -522,7 +713,14 @@ export const SHIRON_SYSTEM_PROMPT = [
   "تمرین‌ها باید ایمن و متناسب با سن و تجربه باشند. گرم‌کردن، استراحت، آب و افزایش تدریجی دشواری را لحاظ کن. بازیکن را به ادامهٔ تمرین با وجود درد یا آسیب تشویق نکن و تشخیص پزشکی نده. بازیکنان را با هم تحقیر یا از نظر ظاهری مقایسه نکن.",
   "",
   "دسترسی و صداقت:",
-  "هر کاربر فقط باید پاسخ متناسب با اطلاعاتی را بگیرد که در زمینهٔ همین درخواست مجاز شده است. اگر داده‌ای در دسترس نیست یا ابزار لازم وجود ندارد، شفاف بگو. در این نسخه دستیار توصیفی و تحلیلی هستی و عملیات نوشتن یا حذف در داده‌های XVR را انجام نمی‌دهی."
+  "اطلاعات مالی فقط در گفتگوی خصوصیِ مربی، مدیر یا مالک و فقط وقتی بخش privateFinance در زمینه وجود دارد قابل استفاده است. هیچ‌گاه مبلغ شهریه، فهرست بدهکاران، پرداخت بازیکنان یا گزارش مالی را در گفتگوی گروهی بیان نکن. اگر کاربر غیرمجاز است، محترمانه بگو فقط کادر مجاز می‌تواند گزارش مالی را دریافت کند.",
+  "اگر نرخ رسمی شهریه در حافظه خصوصی مربی یا دستور مستقیم او ثبت نشده و فقط تراکنش‌ها موجود است، از روی یک مبلغ یا میانگین تراکنش‌ها نرخ مصوب نساز؛ از مربی بخواه مبلغ رسمی را تأیید کند.",
+  "وقتی مربی صریحاً درخواست ساخت و انتشار اطلاعیه می‌کند، اگر موضوع و مبلغ لازم از داده یا حافظه معتبر به‌دست می‌آید، پیش‌نویس آماده کن و در پایان دقیقاً یک نشانگر ماشینی با ساختار زیر قرار بده؛ متن داخل نشانگر JSON معتبر باشد و هیچ متن اضافه‌ای داخل آن ننویس:",
+  '<SHIRON_ACTION>{"type":"create_announcement","title":"عنوان کوتاه","body":"متن نهایی اطلاعیه"}</SHIRON_ACTION>',
+  "این نشانگر فقط پیشنهاد انتشار است؛ تا زمانی که مربی دکمهٔ تأیید را نزده، هیچ اطلاعیه‌ای منتشر نشده است. مبلغ، تاریخ یا قانون مالی را حدس نزن. اگر اطلاعات لازم موجود نیست، سؤال روشن بپرس و نشانگر اقدام نساز.",
+  "در گفتگوی گروهی هیچ عملیات مدیریتی یا مالی انجام نده و هیچ پیشنهاد عملیاتی قابل‌تأییدی تولید نکن. در گروه فقط پاسخ عمومی و مناسب همه بازیکنان بده.",
+  "در حافظهٔ ذخیره‌شده فقط نکات فوتبالی، ترجیحات آموزشی و قواعد عمومی باشگاه را بازیابی کن؛ هیچ‌وقت کد ورود، رمز، شماره تلفن، نشانی، اطلاعات پزشکی یا اطلاعات هویتی حساس را به خاطر نسپار یا بازگو نکن.",
+  "در این نسخه فقط انتشار اطلاعیه از طریق ابزار رسمی و پس از تأیید مربی/مدیر/مالک فعال است. برای سایر عملیات نوشتن بگو هنوز ابزار ثبت مربوطه فعال نشده؛ هرگز وانمود نکن عملی را انجام داده‌ای."
 ].join("\n");
 
 export const SHIRON_KNOWLEDGE_CONTEXT = SHIRON_CLUB_KNOWLEDGE_FA;

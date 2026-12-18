@@ -15,6 +15,14 @@ type Envelope =
   | { kind: 'widget'; widgetType: WidgetType; item: Record<string, unknown> }
   | { kind: 'shiron'; query: string; answer: string }
 
+type ShironActionCard = {
+  id: string
+  type: 'create_announcement'
+  title: string
+  body: string
+  expiresAt: number
+}
+
 type Message = {
   id: string
   senderId: string
@@ -27,6 +35,7 @@ type Message = {
   payload?: Envelope
   senderIsBot?: boolean
   privateShiron?: boolean
+  pendingAction?: ShironActionCard
 }
 type ReactionMap = Record<string, Record<string, string[]>>
 type VoteMap = Record<string, Record<string, number>>
@@ -35,16 +44,35 @@ type SocketEvent =
   | { type: 'message'; message: Message }
   | { type: 'data_updated'; revision: number }
   | { type: 'error'; message: string }
-type ShironResponse = { success?: boolean; answer?: string; error?: string; model?: string; engineVersion?: string }
+type ShironResponse = {
+  success?: boolean
+  answer?: string
+  error?: string
+  model?: string
+  engineVersion?: string
+  pendingAction?: ShironActionCard
+  scope?: 'private' | 'group'
+}
 type ShironHistoryResponse = {
   success?: boolean
-  history?: Array<{ role: 'user' | 'assistant'; content: string; createdAt: string }>
+  history?: Array<{
+    role: 'user' | 'assistant'
+    content: string
+    createdAt: string
+    action?: ShironActionCard
+  }>
+}
+type ShironActionResponse = {
+  success?: boolean
+  error?: string
+  message?: string
+  announcement?: { id: string; title: string; body: string }
 }
 
 const PREFIX = '\u2063XVR1:'
 const EMOJIS = ['👍', '❤️', '😂', '🔥', '⚽', '👏']
 const FONTS = ['inherit', 'Tahoma', 'Arial', 'serif', 'monospace']
-const MAX_ENVELOPE_LENGTH = 1500
+const MAX_ENVELOPE_LENGTH = 6000
 
 function pack(data: Envelope): string {
   return PREFIX + JSON.stringify(data)
@@ -388,6 +416,7 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
   const [showTools, setShowTools] = useState(false)
   const [shironBusy, setShironBusy] = useState(false)
   const [shironStatus, setShironStatus] = useState('')
+  const [actionBusy, setActionBusy] = useState<string | null>(null)
 
   const ws = useRef<WebSocket | null>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -590,7 +619,8 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
           text: entry.content,
           createdAt: entry.createdAt,
           senderIsBot: entry.role === 'assistant',
-          privateShiron: true
+          privateShiron: true,
+          ...(entry.action ? { pendingAction: entry.action } : {})
         }))
 
         setShironItems(old => {
@@ -641,7 +671,10 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
     }
   }
 
-  async function askShiron(question: string) {
+  async function askShiron(
+    question: string,
+    scope: 'private' | 'group' = 'private'
+  ) {
     const token = getToken()
     if (!token) {
       setShironStatus('نشست کاربری معتبر نیست.')
@@ -649,30 +682,50 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
     }
 
     setShironBusy(true)
-    setShironStatus('شیرون داره روی سؤالت فکر می‌کنه...')
+    setShironStatus(scope === 'group'
+      ? 'شیرون داره جواب گروه رو آماده می‌کنه...'
+      : 'شیرون داره روی سؤالت فکر می‌کنه...')
+
     try {
       const response = await fetch(`/api/shiron/chat?token=${encodeURIComponent(token)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: question.slice(0, 1200) })
+        body: JSON.stringify({ message: question.slice(0, 1200), scope })
       })
       const result = await response.json() as ShironResponse
+
       if (!response.ok || !result.success || !result.answer?.trim()) {
         throw new Error(result.error || 'پاسخی از شیرون دریافت نشد.')
       }
 
-      const answer: Message = {
-        id: `shiron-answer-${crypto.randomUUID()}`,
-        senderId: 'shiron',
-        senderName: 'شیرون',
-        senderRole: 'bot',
-        text: result.answer.trim().slice(0, 12000),
-        createdAt: new Date().toISOString(),
-        senderIsBot: true,
-        privateShiron: true
+      const answer = result.answer.trim().slice(0, 4500)
+
+      if (scope === 'group') {
+        const sent = sendEnvelope({
+          kind: 'shiron',
+          query: question.slice(0, 300),
+          answer
+        })
+        setShironStatus(sent
+          ? 'شیرون در گفتگوی گروهی پاسخ داد.'
+          : 'پاسخ آماده شد، اما اتصال گروه قطع است؛ دوباره سؤال کن.')
+      } else {
+        const answerMessage: Message = {
+          id: `shiron-answer-${crypto.randomUUID()}`,
+          senderId: 'shiron',
+          senderName: 'شیرون',
+          senderRole: 'bot',
+          text: answer,
+          createdAt: new Date().toISOString(),
+          senderIsBot: true,
+          privateShiron: true,
+          ...(result.pendingAction ? { pendingAction: result.pendingAction } : {})
+        }
+        setShironItems(old => [...old, answerMessage])
+        setShironStatus(result.pendingAction
+          ? 'پیش‌نویس آماده است؛ قبل از انتشار بررسی و تأییدش کن.'
+          : 'پاسخ آماده شد؛ این گفتگو فقط برای حساب شماست.')
       }
-      setShironItems(old => [...old, answer])
-      setShironStatus('پاسخ آماده شد؛ این گفتگو فقط برای حساب شماست.')
     } catch (error) {
       setShironStatus(error instanceof Error ? error.message : 'ارتباط با شیرون برقرار نشد.')
     } finally {
@@ -691,11 +744,91 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
       })
       if (!response.ok) throw new Error('پاک‌کردن تاریخچه انجام نشد.')
       setShironItems([])
-      setShironStatus('تاریخچهٔ گفتگوی خصوصی پاک شد.')
+      setShironStatus('تاریخچهٔ گفتگوی خصوصی پاک شد؛ حافظهٔ ذخیره‌شده باقی ماند.')
     } catch (error) {
       setShironStatus(error instanceof Error ? error.message : 'پاک‌کردن تاریخچه انجام نشد.')
     }
   }
+
+  async function clearShironMemory() {
+    const token = getToken()
+    if (!token) return
+    if (!window.confirm('حافظهٔ شخصی شیرون دربارهٔ حساب شما پاک شود؟')) return
+
+    try {
+      const response = await fetch(`/api/shiron/memory?token=${encodeURIComponent(token)}`, {
+        method: 'DELETE'
+      })
+      const result = await response.json() as ShironResponse
+      if (!response.ok || !result.success) throw new Error(result.error || 'پاک‌کردن حافظه انجام نشد.')
+      setShironStatus('حافظهٔ شخصی شما پاک شد.')
+    } catch (error) {
+      setShironStatus(error instanceof Error ? error.message : 'پاک‌کردن حافظه انجام نشد.')
+    }
+  }
+
+  async function clearShironClubMemory() {
+    const token = getToken()
+    if (!token || user.isOwner !== true) return
+    if (!window.confirm('حافظهٔ مشترک مربی و تیم پاک شود؟ حافظهٔ شخصی بازیکنان دست‌نخورده می‌ماند.')) return
+
+    try {
+      const response = await fetch(`/api/shiron/memory?token=${encodeURIComponent(token)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'club' })
+      })
+      const result = await response.json() as ShironResponse
+      if (!response.ok || !result.success) throw new Error(result.error || 'پاک‌کردن حافظه باشگاه انجام نشد.')
+      setShironStatus('حافظهٔ مشترک مربی و تیم پاک شد.')
+    } catch (error) {
+      setShironStatus(error instanceof Error ? error.message : 'پاک‌کردن حافظه باشگاه انجام نشد.')
+    }
+  }
+
+  async function confirmShironAction(message: Message) {
+    const pending = message.pendingAction
+    const token = getToken()
+    if (!pending || !token || actionBusy) return
+
+    if (pending.expiresAt <= Date.now()) {
+      setShironStatus('مهلت این پیش‌نویس تمام شده؛ دوباره از شیرون بخواه.')
+      setShironItems(old => old.map(item =>
+        item.id === message.id ? { ...item, pendingAction: undefined } : item
+      ))
+      return
+    }
+
+    setActionBusy(pending.id)
+    try {
+      const response = await fetch(`/api/shiron/action?token=${encodeURIComponent(token)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actionId: pending.id })
+      })
+      const result = await response.json() as ShironActionResponse
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'انتشار اطلاعیه انجام نشد.')
+      }
+
+      const title = result.announcement?.title || pending.title
+      setShironItems(old => old.map(item =>
+        item.id === message.id
+          ? {
+              ...item,
+              pendingAction: undefined,
+              text: `${item.text}\n\n✅ اطلاعیه «${title}» در XVR منتشر شد.`
+            }
+          : item
+      ))
+      setShironStatus('اطلاعیه با موفقیت در بخش اطلاعیه‌های XVR ثبت شد.')
+    } catch (error) {
+      setShironStatus(error instanceof Error ? error.message : 'انتشار اطلاعیه انجام نشد.')
+    } finally {
+      setActionBusy(null)
+    }
+  }
+
 
   function send(event?: FormEvent) {
     event?.preventDefault()
@@ -703,13 +836,11 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
     if (!value || shironBusy) return
 
     const mentionsShiron = /@?شیرون/i.test(value)
-    if (assistantMode || mentionsShiron) {
-      const question = assistantMode
-        ? value
-        : value.replace(/@?شیرون/gi, '').replace(/[،,:：]/g, ' ').trim()
-          || 'سلام شیرون! خودت رو معرفی کن و بگو توی باشگاه چه کمک‌هایی می‌کنی.'
 
-      setAssistantMode(true)
+    if (assistantMode) {
+      const question = value.replace(/@?شیرون/gi, '').trim()
+        || 'سلام شیرون! چه کمکی می‌تونی به من بکنی؟'
+
       setReply(null)
       setEditing(null)
       setShowTools(false)
@@ -727,7 +858,25 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
         privateShiron: true
       }
       setShironItems(old => [...old, userQuestion])
-      void askShiron(question)
+      void askShiron(question, 'private')
+      return
+    }
+
+    if (mentionsShiron) {
+      if (!sendEnvelope({
+        kind: 'message',
+        text: value,
+        replyTo: reply?.id,
+        font
+      })) return
+
+      const question = value.replace(/@?شیرون/gi, '').replace(/[،,:：]/g, ' ').trim()
+        || 'سلام شیرون! یه سلام به بچه‌های ورجا بده و خودت رو معرفی کن.'
+
+      setText('')
+      setReply(null)
+      setShowEmoji(false)
+      void askShiron(question, 'group')
       return
     }
 
@@ -935,7 +1084,11 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
           }}
           title={assistantMode ? 'بازگشت به گفتگوی عمومی تیم' : 'رفتن به گفتگوی خصوصی با شیرون'}
         >{assistantMode ? '⚽ گفتگوی تیم' : '🤖 شیرون'}</button>
-        {assistantMode && <button type="button" className="xvr-tool" onClick={() => void clearShironHistory()} title="پاک‌کردن تاریخچه شیرون">🗑</button>}
+        {assistantMode && <>
+          <button type="button" className="xvr-tool" onClick={() => void clearShironHistory()} title="پاک‌کردن تاریخچه شیرون">🗑</button>
+          <button type="button" className="xvr-tool" onClick={() => void clearShironMemory()} title="پاک‌کردن حافظه شخصی شیرون">🧠</button>
+          {user.isOwner === true && <button type="button" className="xvr-tool" onClick={() => void clearShironClubMemory()} title="پاک‌کردن حافظه مشترک باشگاه">🏟</button>}
+        </>}
         <button type="button" className="xvr-tool" onClick={() => setSearchOpen(value => !value)} title="جست‌وجوی پیام">🔎</button>
         <button type="button" className="xvr-tool" onClick={() => setGlow(value => !value)} title="تغییر جلوه">✨</button>
         <button type="button" className="xvr-tool" onClick={() => void toggleNotifications()} title="اعلان‌ها">{notifications ? '🔔' : '🔕'}</button>
@@ -1023,6 +1176,26 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
                   ? <span className="xvr-edited">گفتگوی خصوصی</span>
                   : own && <span className="xvr-edited">پیام شما</span>}
               </div>
+
+              {message.pendingAction && (
+                <div className="shiron-action-card">
+                  <div className="shiron-action-card-head">
+                    <b>📢 پیش‌نویس اطلاعیه برای انتشار</b>
+                    <span>نیازمند تأیید مربی</span>
+                  </div>
+                  <strong>{message.pendingAction.title}</strong>
+                  <p>{message.pendingAction.body}</p>
+                  <small>این پیش‌نویس تا ۵ دقیقه اعتبار دارد. هنوز در اطلاعیه‌های باشگاه ثبت نشده است.</small>
+                  <button
+                    type="button"
+                    className="shiron-action-confirm"
+                    onClick={() => void confirmShironAction(message)}
+                    disabled={actionBusy !== null || message.pendingAction.expiresAt <= Date.now()}
+                  >
+                    {actionBusy === message.pendingAction.id ? 'در حال انتشار...' : 'تأیید و انتشار در اطلاعیه‌ها'}
+                  </button>
+                </div>
+              )}
 
               {message.privateShiron ? (
                 <div className="xvr-message-actions shiron-private-actions">
