@@ -767,6 +767,25 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
     }
   }
 
+  async function clearShironClubMemory() {
+    const token = getToken()
+    if (!token || user.isOwner !== true) return
+    if (!window.confirm('حافظهٔ مشترک مربی و تیم پاک شود؟ حافظهٔ شخصی بازیکنان دست‌نخورده می‌ماند.')) return
+
+    try {
+      const response = await fetch(`/api/shiron/memory?token=${encodeURIComponent(token)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'club' })
+      })
+      const result = await response.json() as ShironResponse
+      if (!response.ok || !result.success) throw new Error(result.error || 'پاک‌کردن حافظه باشگاه انجام نشد.')
+      setShironStatus('حافظهٔ مشترک مربی و تیم پاک شد.')
+    } catch (error) {
+      setShironStatus(error instanceof Error ? error.message : 'پاک‌کردن حافظه باشگاه انجام نشد.')
+    }
+  }
+
   async function confirmShironAction(message: Message) {
     const pending = message.pendingAction
     const token = getToken()
@@ -1068,6 +1087,7 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
         {assistantMode && <>
           <button type="button" className="xvr-tool" onClick={() => void clearShironHistory()} title="پاک‌کردن تاریخچه شیرون">🗑</button>
           <button type="button" className="xvr-tool" onClick={() => void clearShironMemory()} title="پاک‌کردن حافظه شخصی شیرون">🧠</button>
+          {user.isOwner === true && <button type="button" className="xvr-tool" onClick={() => void clearShironClubMemory()} title="پاک‌کردن حافظه مشترک باشگاه">🏟</button>}
         </>}
         <button type="button" className="xvr-tool" onClick={() => setSearchOpen(value => !value)} title="جست‌وجوی پیام">🔎</button>
         <button type="button" className="xvr-tool" onClick={() => setGlow(value => !value)} title="تغییر جلوه">✨</button>
