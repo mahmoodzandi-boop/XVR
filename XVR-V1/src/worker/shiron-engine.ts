@@ -531,6 +531,69 @@ export function buildShironClubContext(
       points: safeNumber(item.points)
     }));
 
+  const isGroupScope = options.scope === "group";
+
+  const equipmentInventory = isGroupScope
+    ? []
+    : records(data.equipment, 200)
+        .filter(item =>
+          isPrivileged(user) ||
+          Boolean(user.playerId && item.playerId === user.playerId)
+        )
+        .map(item => ({
+          player: playerNames.get(String(item.playerId ?? "")) ?? "بازیکن",
+          item: safeText(item.item, 120),
+          size: safeText(item.size, 40),
+          status: safeText(item.status, 50),
+          date: safeText(item.date, 80),
+          condition: safeText(item.condition, 50)
+        }));
+
+  const performanceRecords = isGroupScope
+    ? []
+    : records(data.performances, 300)
+        .filter(item =>
+          isPrivileged(user) ||
+          Boolean(user.playerId && item.playerId === user.playerId)
+        )
+        .map(item => ({
+          player: playerNames.get(String(item.playerId ?? "")) ?? "بازیکن",
+          rating: safeNumber(item.rating),
+          goals: safeNumber(item.goals),
+          assists: safeNumber(item.assists),
+          matchId: safeText(item.matchId, 80),
+          trainingId: safeText(item.trainingId, 80),
+          createdAt: safeText(item.createdAt, 80)
+        }));
+
+  const notificationRecords = records(data.notifications, 100)
+    .filter(item => {
+      const recipients = item.recipientIds;
+      if (isGroupScope) {
+        return !Array.isArray(recipients) || recipients.length === 0;
+      }
+      return hasRecipientAccess(item, contextUser);
+    })
+    .slice(-20)
+    .map(item => ({
+      title: safeText(item.title, 120),
+      body: safeText(item.body, 400),
+      type: safeText(item.type, 50),
+      createdAt: safeText(item.createdAt, 80),
+      priority: safeText(item.priority, 30)
+    }));
+
+  const appUpdate = asRecord(data.appUpdate);
+  const publicUpdate = appUpdate
+    ? {
+        version: safeText(appUpdate.version, 40),
+        title: safeText(appUpdate.title, 120),
+        description: safeText(appUpdate.description, 400),
+        releaseDate: safeText(appUpdate.releaseDate, 80),
+        status: safeText(appUpdate.status, 40)
+      }
+    : undefined;
+
   const activePlayers = playerRecords.filter(player =>
     player.status === "فعال"
   ).length;
@@ -546,7 +609,8 @@ export function buildShironClubContext(
     club: {
       name: safeText(club.name, 120),
       season: safeText(club.season, 80),
-      venue: safeText(club.venue, 120)
+      venue: safeText(club.venue, 120),
+      description: safeText(club.description, 240)
     },
     totals: {
       players: playerRecords.length,
@@ -571,6 +635,10 @@ export function buildShironClubContext(
     videos,
     challenges,
     achievements,
+    equipmentInventory,
+    performanceRecords,
+    notifications: notificationRecords,
+    ...(publicUpdate ? { appUpdate: publicUpdate } : {}),
     ...(options.scope !== "group" && options.includeFinance && isPrivileged(user)
       ? { privateFinance: buildPrivateFinanceSummary(data.payments, playerNames) }
       : {}),
