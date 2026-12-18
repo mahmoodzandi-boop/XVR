@@ -596,3 +596,112 @@
     animation-duration: .01ms !important;
   }
 }
+
+
+/* Additional message details and interactive states */
+.messenger-shell.xvr-messenger-glow {
+  border-color: rgba(217,180,93,.42);
+  box-shadow: 0 0 0 1px rgba(217,180,93,.08), 0 18px 55px rgba(0,0,0,.28), 0 0 35px rgba(217,180,93,.09);
+}
+
+.messenger-shell .xvr-reply-preview {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-inline-start: 3px solid #d9b45d;
+  border-radius: 7px;
+  background: rgba(0,0,0,.2);
+}
+
+.messenger-shell .xvr-reply-preview b {
+  color: #e8cd8e;
+  font-size: 10px;
+}
+
+.messenger-shell .xvr-reply-preview span {
+  overflow: hidden;
+  color: #aaa395;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.messenger-shell .xvr-poll-builder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.messenger-shell .xvr-poll-builder-actions button {
+  flex: 1 1 120px;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid rgba(217,180,93,.22);
+  border-radius: 9px;
+  color: #f0dfb8;
+  background: rgba(217,180,93,.09);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.messenger-shell .xvr-poll-options button.selected {
+  border-color: rgba(217,180,93,.65);
+  background: rgba(217,180,93,.13);
+}
+
+.messenger-shell .xvr-poll-options button > span:nth-child(2) {
+  color: #bcae8c;
+  font-size: 10px;
+}
+
+.messenger-shell .xvr-shared-widget > strong {
+  color: #f3e5c4;
+  font-size: 12px;
+}
+
+.messenger-shell .xvr-poll-card > small,
+.messenger-shell .xvr-shared-widget > span {
+  color: #aaa395;
+  font-size: 10px;
+  line-height: 1.8;
+}
+
+.messenger-shell .xvr-compose-context > button {
+  flex: 0 0 32px;
+  min-height: 32px;
+  border: 1px solid rgba(217,180,93,.16);
+  border-radius: 8px;
+  color: #d9c79d;
+  background: rgba(217,180,93,.07);
+  cursor: pointer;
+}
+
+.messenger-shell .xvr-compose-emojis:not(.xvr-messenger-tools) button {
+  min-width: 34px;
+  min-height: 34px;
+  border: 1px solid rgba(217,180,93,.12);
+  border-radius: 9px;
+  background: rgba(217,180,93,.055);
+  cursor: pointer;
+}
+
+.messenger-shell .xvr-messenger-tools button:hover,
+.messenger-shell .xvr-poll-builder button:hover,
+.messenger-shell .xvr-message-actions button:hover,
+.messenger-shell .xvr-reactions button:hover {
+  border-color: rgba(217,180,93,.5);
+  color: #ffe3a0;
+  background: rgba(217,180,93,.13);
+}
+
+@media (max-width: 760px) {
+  .messenger-shell .xvr-reply-preview {
+    max-width: 100%;
+  }
+
+  .messenger-shell .xvr-poll-builder-actions button {
+    flex-basis: 100%;
+  }
+}
