@@ -159,7 +159,7 @@ type ApiResult = {
    SERVER CONFIGURATION
 ========================================================= */
 
-const APP_VERSION = "3.2.1";
+const APP_VERSION = "3.2.2";
 const DATA_VERSION = 2;
 
 const SESSION_TTL = 30 * 24 * 60 * 60 * 1000;
