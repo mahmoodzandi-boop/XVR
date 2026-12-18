@@ -32,7 +32,7 @@ The Persian Shiron knowledge base is stored in `src/worker/shiron-knowledge-fa.t
 
 The engine adds deterministic match-result and attendance summaries before generation. It does not infer results from missing scores.
 
-The Messenger has a dedicated private Shiron mode. Messages beginning with `@شیرون` open the private assistant flow instead of publishing the question in the public team chat. Per-user history is loaded from and saved to the authenticated Shiron history endpoint.
+The Messenger has a dedicated private Shiron mode. In the public team chat, writing the name `شیرون` calls the assistant without requiring an `@` prefix; replying directly to a Shiron bot message also calls the assistant. The private assistant remains available through its dedicated mode. Per-user history is loaded from and saved to the authenticated Shiron history endpoint.
 
 Shiron answers are rendered with a safe Markdown subset: headings, paragraphs, ordered and unordered lists, block quotes, inline emphasis, code and horizontally scrollable tables. Raw HTML is not rendered.
 
@@ -42,7 +42,7 @@ The assistant is read-only in this release. It can explain and analyze the club 
 ## Shiron Club Agent 1.2.0
 
 ### Public team chat and private assistant
-- In the public team chat, writing `@شیرون` posts the question to the group and Shiron's answer returns as a visible bot message.
+- In the public team chat, mentioning `شیرون` (with or without `@`) or replying to one of Shiron's bot messages posts the question to the group and Shiron's answer returns as a visible bot message.
 - The separate Shiron button keeps a private, per-user assistant conversation. Private questions and financial details are never copied to the public group.
 - Group history is stored separately from every user's private history.
 
