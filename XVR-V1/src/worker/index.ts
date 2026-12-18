@@ -2159,6 +2159,24 @@ export class ChatRoom {
       await transaction.put(REVISION_KEY, revision);
       await transaction.delete(actionKey);
 
+      const historyKey = SHIRON_HISTORY_PREFIX + user.id;
+      const history =
+        await transaction.get<ShironHistoryItem[]>(historyKey) ?? [];
+
+      await transaction.put(
+        historyKey,
+        history.map(item =>
+          item.action?.id === pending.id
+            ? {
+                role: item.role,
+                content: item.content +
+                  "\\n\\n✅ اطلاعیه در بخش اطلاعیه‌های XVR منتشر شد.",
+                createdAt: item.createdAt
+              }
+            : item
+        )
+      );
+
       return {
         announcement,
         revision
