@@ -159,7 +159,7 @@ type ApiResult = {
    SERVER CONFIGURATION
 ========================================================= */
 
-const APP_VERSION = "3.2.0";
+const APP_VERSION = "3.2.1";
 const DATA_VERSION = 2;
 
 const SESSION_TTL = 30 * 24 * 60 * 60 * 1000;
@@ -3379,7 +3379,9 @@ export class ChatRoom {
           "shiron-open-weight-qwen",
           "shiron-live-club-context",
           "shiron-private-history",
-          "shiron-rate-limit"
+          "shiron-rate-limit",
+          "automatic-app-update-check",
+          "no-cache-app-shell"
         ]
       });
     }
@@ -3714,6 +3716,29 @@ export default {
       return room.fetch(request);
     }
 
-    return env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
+    const assetPath = url.pathname;
+    const isAppShell =
+      assetPath === "/" ||
+      assetPath === "/index.html" ||
+      assetPath === "/sw.js" ||
+      assetPath === "/manifest.webmanifest";
+
+    if (!isAppShell || !assetResponse.ok) {
+      return assetResponse;
+    }
+
+    // HTML and the Service Worker must always be revalidated so devices do
+    // not keep booting an older application shell after a deployment.
+    const headers = new Headers(assetResponse.headers);
+    headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+    headers.set("Pragma", "no-cache");
+    headers.set("Expires", "0");
+
+    return new Response(assetResponse.body, {
+      status: assetResponse.status,
+      statusText: assetResponse.statusText,
+      headers
+    });
   }
 };
