@@ -1565,8 +1565,12 @@ export class ChatRoom {
     const normalized = text.trim().slice(0, 500);
     if (!normalized || normalized.length < 5) return false;
 
+    const digitsNormalized = normalized
+      .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+      .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+
     const containsSensitiveContent =
-      /09\d{9}|\b\d{16}\b|شماره\s*(تلفن|موبایل|کارت)|رمز\s*(عبور|ورود)|کد\s*(ورود|ملی)|آدرس\s*(خانه|منزل)|اطلاعات\s*پزشکی|بیماری|دارو|آسیب|مصدوم|درد|درمان|پزشک/i.test(normalized);
+      /09\d{9}|\b\d{16}\b|شماره\s*(تلفن|موبایل|کارت)|رمز\s*(عبور|ورود)|کد\s*(ورود|ملی)|آدرس\s*(خانه|منزل)|اطلاعات\s*پزشکی|بیماری|دارو|آسیب|مصدوم|درد|درمان|پزشک/i.test(digitsNormalized);
 
     if (containsSensitiveContent) return false;
 
@@ -2170,7 +2174,7 @@ export class ChatRoom {
             ? {
                 role: item.role,
                 content: item.content +
-                  "\\n\\n✅ اطلاعیه در بخش اطلاعیه‌های XVR منتشر شد.",
+                  "\n\n✅ اطلاعیه در بخش اطلاعیه‌های XVR منتشر شد.",
                 createdAt: item.createdAt
               }
             : item
@@ -2894,7 +2898,7 @@ export class ChatRoom {
       return (
         typeof action.text === "string" &&
         action.text.trim().length > 0 &&
-        action.text.length <= 1100 &&
+        action.text.length <= 1200 &&
         (
           action.font === undefined ||
           [
@@ -2924,7 +2928,7 @@ export class ChatRoom {
         target.senderId === user.id &&
         typeof action.text === "string" &&
         action.text.trim().length > 0 &&
-        action.text.length <= 1100
+        action.text.length <= 1200
       );
     }
 
