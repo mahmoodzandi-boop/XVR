@@ -1623,16 +1623,47 @@ export class ChatRoom {
     return true;
   }
 
-  private async clearShironMemory(user: SafeUser): Promise<Response> {
-    await this.state.storage.delete(
-      SHIRON_USER_MEMORY_PREFIX + user.id
-    );
+  private async clearShironMemory(
+    request: Request,
+    user: SafeUser
+  ): Promise<Response> {
+    let body: { scope?: unknown } = {};
 
-    await this.writeAudit(user, "shiron.memory.clear", user.id);
+    try {
+      body = await readJsonBody<typeof body>(request, 2_000);
+    } catch {
+      body = {};
+    }
+
+    const scope = body.scope === "club" ? "club" : "user";
+
+    if (scope === "club" && !isOwner(user)) {
+      return json(
+        { success: false, error: "فقط مالک باشگاه می‌تواند حافظه مشترک مربی و تیم را پاک کند." },
+        403
+      );
+    }
+
+    if (scope === "club") {
+      await this.state.storage.delete(SHIRON_COACH_MEMORY_KEY);
+      await this.state.storage.delete(SHIRON_TEAM_MEMORY_KEY);
+    } else {
+      await this.state.storage.delete(
+        SHIRON_USER_MEMORY_PREFIX + user.id
+      );
+    }
+
+    await this.writeAudit(
+      user,
+      "shiron.memory.clear",
+      scope === "club" ? "club-memory" : user.id
+    );
 
     return json({
       success: true,
-      message: "حافظه شخصی شیرون برای حساب شما پاک شد."
+      message: scope === "club"
+        ? "حافظه مشترک باشگاه پاک شد."
+        : "حافظه شخصی شیرون برای حساب شما پاک شد."
     });
   }
 
@@ -3264,7 +3295,7 @@ export class ChatRoom {
         path === "/api/shiron/memory" &&
         request.method === "DELETE"
       ) {
-        return this.clearShironMemory(user);
+        return this.clearShironMemory(request, user);
       }
 
       if (
