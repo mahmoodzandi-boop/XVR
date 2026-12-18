@@ -1,7 +1,7 @@
 import { SHIRON_CLUB_KNOWLEDGE_FA } from "./shiron-knowledge-fa";
 
 export const SHIRON_MODEL = "@cf/qwen/qwen3.8-27b";
-export const SHIRON_ENGINE_VERSION = "1.1.0";
+export const SHIRON_ENGINE_VERSION = "1.2.0";
 
 export type ShironMessage = {
   role: "system" | "user" | "assistant";
