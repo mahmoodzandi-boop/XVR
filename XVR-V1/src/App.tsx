@@ -21,10 +21,11 @@ import {
 } from './services/storage'
 import { can, roleLabel } from './services/auth'
 import Login from './pages/Login'
-const ModulePage = lazy(() => import('./pages/ModulePage'))
-const CoachPanel = lazy(() => import('./components/CoachPanel'))
 import StatCard from './components/StatCard'
 import Icon from './components/Icons'
+
+const ModulePage = lazy(() => import('./pages/ModulePage'))
+const CoachPanel = lazy(() => import('./components/CoachPanel'))
 
 const APP_VERSION = '3.2.0'
 const API = '/api'
