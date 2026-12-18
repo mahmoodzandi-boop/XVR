@@ -57,7 +57,7 @@ class XvrErrorBoundary extends Component<
   ) {
     console.error('[XVR] Application error:', error)
     console.error('[XVR] Component stack:', info.componentStack)
-
+    window.dispatchEvent(new Event('xvr:app-ready'))
     // Reveal the React error screen instead of leaving the HTML loader on top.
     window.dispatchEvent(new Event('xvr:app-ready'))
   }
@@ -436,23 +436,90 @@ function StartupScreen() {
    APPLICATION ROOT
 ===================================================== */
 
-function XvrRoot() {
-  useEffect(() => {
-    // The HTML loader is already visible while the app bundle is loading.
-    // Reveal the committed React UI after its first browser paint.
-    const frame = window.requestAnimationFrame(() => {
-      window.dispatchEvent(new Event('xvr:app-ready'))
-    })
+/* =====================================================
+   XVR FAST BOOT RUNTIME — ROOT V2
+   Immediate React mount + non-blocking background work
+===================================================== */
 
-    return () => window.cancelAnimationFrame(frame)
+function XvrRuntimeRoot() {
+  const loaderReleasedRef = useRef(false)
+  const [backgroundServicesReady, setBackgroundServicesReady] = useState(false)
+
+  // Release the static HTML loader only after React has committed the UI.
+  useEffect(() => {
+    let disposed = false
+    let frameId = 0
+    let fallbackTimerId = 0
+
+    const releaseLoader = () => {
+      if (disposed || loaderReleasedRef.current) return
+
+      loaderReleasedRef.current = true
+      document.documentElement.dataset.xvrReady = 'true'
+
+      if (typeof performance !== 'undefined' && performance.mark) {
+        performance.mark('xvr:react-ready')
+      }
+
+      window.dispatchEvent(new Event('xvr:app-ready'))
+    }
+
+    frameId = window.requestAnimationFrame(releaseLoader)
+    fallbackTimerId = window.setTimeout(releaseLoader, 1500)
+
+    return () => {
+      disposed = true
+      window.cancelAnimationFrame(frameId)
+      window.clearTimeout(fallbackTimerId)
+    }
   }, [])
 
-  // Mount the application immediately; do not add a second startup screen.
+  // Service-worker registration and update checks are secondary tasks.
+  // Schedule them when the browser is idle so they do not compete with first paint.
+  useEffect(() => {
+    let disposed = false
+    let idleId: number | null = null
+    let fallbackTimerId: number | null = null
+
+    const startBackgroundServices = () => {
+      if (!disposed) setBackgroundServicesReady(true)
+    }
+
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (
+        callback: () => void,
+        options?: { timeout: number }
+      ) => number
+      cancelIdleCallback?: (handle: number) => void
+    }
+
+    if (typeof idleWindow.requestIdleCallback === 'function') {
+      idleId = idleWindow.requestIdleCallback(
+        startBackgroundServices,
+        { timeout: 2200 }
+      )
+    } else {
+      fallbackTimerId = window.setTimeout(startBackgroundServices, 900)
+    }
+
+    return () => {
+      disposed = true
+
+      if (idleId !== null && idleWindow.cancelIdleCallback) {
+        idleWindow.cancelIdleCallback(idleId)
+      }
+
+      if (fallbackTimerId !== null) {
+        window.clearTimeout(fallbackTimerId)
+      }
+    }
+  }, [])
+
   return (
     <>
       <NetworkStatus />
-      <ServiceWorkerManager />
       <App />
+      {backgroundServicesReady && <ServiceWorkerManager />}
     </>
   )
 }
@@ -924,7 +991,7 @@ if (!document.getElementById(styleElement.id)) {
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <XvrErrorBoundary>
-      <XvrRoot />
+     <XvrRuntimeRoot />
     </XvrErrorBoundary>
   </React.StrictMode>
 )
