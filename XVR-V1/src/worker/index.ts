@@ -1953,16 +1953,88 @@ export class ChatRoom {
     ];
 
     try {
-      const result = await this.env.AI.run(
-        SHIRON_MODEL,
-        {
-          messages: apiMessages,
-          temperature: 0.55,
-          max_completion_tokens: 2200,
-          reasoning_effort: "medium",
-          user: scope === "group" ? "xvr-group" : user.id
-        }
-      );
+      let result: unknown;
+
+      try {
+        result = await this.env.AI.run(
+          SHIRON_MODEL,
+          {
+            messages: apiMessages,
+            temperature: 0.55,
+            max_completion_tokens: 2200,
+            reasoning_effort: "medium",
+            user: scope === "group" ? "xvr-group" : user.id
+          }
+        );
+      } catch (aiError) {
+        const errorRecord = (
+          typeof aiError === "object" && aiError !== null
+            ? aiError
+            : {}
+        ) as Record<string, unknown>;
+
+        const errorName =
+          aiError instanceof Error
+            ? aiError.name
+            : "WorkersAIError";
+
+        const rawErrorMessage =
+          aiError instanceof Error
+            ? aiError.message
+            : typeof aiError === "string"
+              ? aiError
+              : "Unknown Workers AI error";
+
+        // Keep diagnostics useful while preventing accidental credential disclosure.
+        const safeErrorMessage = rawErrorMessage
+          .replace(/Bearer\\s+[^\\s]+/gi, "Bearer [redacted]")
+          .replace(/(?:api[_-]?key|token|authorization)\\s*[:=]\\s*[^,;\\s]+/gi, "$1=[redacted]")
+          .replace(/\\b(?:sk|cf)_[A-Za-z0-9_-]{12,}\\b/g, "[redacted]")
+          .slice(0, 360);
+
+        const errorCode =
+          typeof errorRecord.code === "string" ||
+          typeof errorRecord.code === "number"
+            ? String(errorRecord.code)
+            : undefined;
+
+        const errorStatus =
+          typeof errorRecord.status === "number"
+            ? errorRecord.status
+            : undefined;
+
+        console.error("[XVR_SHIRON_AI_RUN_FAILED]", {
+          model: SHIRON_MODEL,
+          errorName,
+          errorCode,
+          errorStatus,
+          errorMessage: safeErrorMessage,
+          userRole: user.role,
+          timestamp: new Date().toISOString()
+        });
+
+        const privileged = isPrivileged(user);
+
+        return json(
+          {
+            success: false,
+            error: privileged
+              ? "خطای اجرای مدل شیرون: " + safeErrorMessage
+              : "موتور هوش مصنوعی موقتاً نتوانست پاسخ بدهد. کمی بعد دوباره تلاش کن.",
+            ...(privileged
+              ? {
+                  diagnostic: {
+                    model: SHIRON_MODEL,
+                    name: errorName,
+                    code: errorCode,
+                    status: errorStatus
+                  }
+                }
+              : {})
+          },
+          502
+        );
+      }
 
       const rawAnswer = extractShironAnswer(result);
 
@@ -2101,14 +2173,31 @@ export class ChatRoom {
         scope
       });
 
-    } catch {
+    } catch (processingError) {
+      const errorMessage =
+        processingError instanceof Error
+          ? processingError.message
+          : "Unknown response-processing error";
+
+      console.error("[XVR_SHIRON_RESPONSE_PROCESSING_FAILED]", {
+        errorName:
+          processingError instanceof Error
+            ? processingError.name
+            : "UnknownError",
+        errorMessage: errorMessage.slice(0, 360),
+        model: SHIRON_MODEL,
+        timestamp: new Date().toISOString()
+      });
+
       return json(
         {
           success: false,
-          error:
-            "ارتباط با موتور هوش مصنوعی شیرون برقرار نشد. وضعیت Workers AI و دسترسی مدل را بررسی کن."
+          error: isPrivileged(user)
+            ? "مدل پاسخ داده، اما پردازش یا ذخیره پاسخ در XVR شکست خورد: " +
+              errorMessage.slice(0, 240)
+            : "پاسخ شیرون آماده نشد. لطفاً کمی بعد دوباره تلاش کن."
         },
-        502
+        500
       );
     }
   }
