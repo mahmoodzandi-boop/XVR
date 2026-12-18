@@ -1445,18 +1445,17 @@ export class ChatRoom {
       );
     }
 
-    const data =
-      await this.state.storage.get<AppData>(DATA_KEY);
+    const [data, messages, storedNotifications, revision] = await Promise.all([
+      this.state.storage.get<AppData>(DATA_KEY),
+      this.history(),
+      this.state.storage.get<NotificationRecord[]>(NOTIFICATION_KEY),
+      this.revision()
+    ]);
 
-    const messages = await this.history();
-
-    const notifications =
-      await this.state.storage.get<NotificationRecord[]>(
-        NOTIFICATION_KEY
-      ) ?? [];
+    const notifications = storedNotifications ?? [];
 
     return json({
-      revision: await this.revision(),
+      revision,
       connectedUsers: this.state.getWebSockets().length,
       counts: {
         players: data?.players.length ?? 0,
@@ -1803,12 +1802,10 @@ body: JSON.stringify({
   private async getData(
     user: SafeUser
   ): Promise<Response> {
-    const data =
-      await this.state.storage.get<AppData>(
-        DATA_KEY
-      );
-
-    const revision = await this.revision();
+    const [data, revision] = await Promise.all([
+      this.state.storage.get<AppData>(DATA_KEY),
+      this.revision()
+    ]);
 
     return json({
       data: data
