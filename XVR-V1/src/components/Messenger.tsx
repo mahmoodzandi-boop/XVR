@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { FormEvent, KeyboardEvent } from 'react'
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import './Messenger.css'
 import type { User, AppData, Training, Match, Tactic } from '../types'
 import { getToken } from '../services/storage'
@@ -26,6 +26,7 @@ type Message = {
   font?: string
   payload?: Envelope
   senderIsBot?: boolean
+  privateShiron?: boolean
 }
 type ReactionMap = Record<string, Record<string, string[]>>
 type VoteMap = Record<string, Record<string, number>>
@@ -34,7 +35,11 @@ type SocketEvent =
   | { type: 'message'; message: Message }
   | { type: 'data_updated'; revision: number }
   | { type: 'error'; message: string }
-type ShironResponse = { success?: boolean; answer?: string; error?: string }
+type ShironResponse = { success?: boolean; answer?: string; error?: string; model?: string; engineVersion?: string }
+type ShironHistoryResponse = {
+  success?: boolean
+  history?: Array<{ role: 'user' | 'assistant'; content: string; createdAt: string }>
+}
 
 const PREFIX = '\u2063XVR1:'
 const EMOJIS = ['👍', '❤️', '😂', '🔥', '⚽', '👏']
@@ -136,6 +141,164 @@ function replayHistory(messages: Message[]) {
   }
 }
 
+
+function renderShironInline(value: string): ReactNode[] {
+  const parts = value.split(/(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|\x60[^\x60]+\x60)/g)
+
+  return parts.filter(Boolean).map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>
+    }
+    if (part.startsWith('*') && part.endsWith('*')) {
+      return <em key={index}>{part.slice(1, -1)}</em>
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return <code className="shiron-inline-code" key={index}>{part.slice(1, -1)}</code>
+    }
+    return <span key={index}>{part}</span>
+  })
+}
+
+function splitMarkdownTableRow(line: string): string[] {
+  return line.trim().replace(/^\\|/, '').replace(/\\|$/, '').split('|').map(cell => cell.trim())
+}
+
+function isMarkdownTableDivider(line: string): boolean {
+  const cells = splitMarkdownTableRow(line)
+  return cells.length > 1 && cells.every(cell => /^:?-{3,}:?$/.test(cell))
+}
+
+function isMarkdownBlockStart(lines: string[], index: number): boolean {
+  const line = lines[index] ?? ''
+  return (
+    /^\x60{3}/.test(line.trim()) ||
+    /^#{1,4}\s/.test(line) ||
+    /^\s*[-*+]\s+/.test(line) ||
+    /^\s*\d+[.)]\s+/.test(line) ||
+    /^\s*>\s?/.test(line) ||
+    (index + 1 < lines.length && line.includes('|') && isMarkdownTableDivider(lines[index + 1]))
+  )
+}
+
+function ShironRichText({ text }: { text: string }) {
+  const lines = text.replace(/\r/g, '').split('\n')
+  const blocks: ReactNode[] = []
+  let index = 0
+
+  while (index < lines.length) {
+    const line = lines[index]
+
+    if (!line.trim()) {
+      index += 1
+      continue
+    }
+
+    if (line.trim().startsWith('```')) {
+      const codeLines: string[] = []
+      index += 1
+      while (index < lines.length && !lines[index].trim().startsWith('```')) {
+        codeLines.push(lines[index])
+        index += 1
+      }
+      if (index < lines.length) index += 1
+      blocks.push(
+        <pre className="shiron-code-block" key={blocks.length}>
+          <code>{codeLines.join('\n')}</code>
+        </pre>
+      )
+      continue
+    }
+
+    if (index + 1 < lines.length && line.includes('|') && isMarkdownTableDivider(lines[index + 1])) {
+      const headers = splitMarkdownTableRow(line)
+      index += 2
+      const rows: string[][] = []
+      while (index < lines.length && lines[index].includes('|') && lines[index].trim()) {
+        rows.push(splitMarkdownTableRow(lines[index]))
+        index += 1
+      }
+      blocks.push(
+        <div className="shiron-table-scroll" key={blocks.length} role="region" aria-label="جدول پاسخ شیرون" tabIndex={0}>
+          <table className="shiron-answer-table">
+            <thead>
+              <tr>{headers.map((cell, cellIndex) => <th key={cellIndex}>{renderShironInline(cell)}</th>)}</tr>
+            </thead>
+            <tbody>
+              {rows.map((row, rowIndex) => (
+                <tr key={rowIndex}>
+                  {headers.map((_, cellIndex) => (
+                    <td key={cellIndex}>{renderShironInline(row[cellIndex] ?? '—')}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+      continue
+    }
+
+    const heading = line.match(/^(#{1,4})\s+(.+)$/)
+    if (heading) {
+      const level = Math.min(heading[1].length, 4)
+      const content = renderShironInline(heading[2])
+      if (level === 1) blocks.push(<h3 key={blocks.length}>{content}</h3>)
+      else if (level === 2) blocks.push(<h4 key={blocks.length}>{content}</h4>)
+      else blocks.push(<h5 key={blocks.length}>{content}</h5>)
+      index += 1
+      continue
+    }
+
+    if (/^\s*[-*+]\s+/.test(line)) {
+      const items: string[] = []
+      while (index < lines.length && /^\s*[-*+]\s+/.test(lines[index])) {
+        items.push(lines[index].replace(/^\s*[-*+]\s+/, ''))
+        index += 1
+      }
+      blocks.push(
+        <ul key={blocks.length}>
+          {items.map((item, itemIndex) => <li key={itemIndex}>{renderShironInline(item)}</li>)}
+        </ul>
+      )
+      continue
+    }
+
+    if (/^\s*\d+[.)]\s+/.test(line)) {
+      const items: string[] = []
+      while (index < lines.length && /^\s*\d+[.)]\s+/.test(lines[index])) {
+        items.push(lines[index].replace(/^\s*\d+[.)]\s+/, ''))
+        index += 1
+      }
+      blocks.push(
+        <ol key={blocks.length}>
+          {items.map((item, itemIndex) => <li key={itemIndex}>{renderShironInline(item)}</li>)}
+        </ol>
+      )
+      continue
+    }
+
+    if (/^\s*>\s?/.test(line)) {
+      const quote: string[] = []
+      while (index < lines.length && /^\s*>\s?/.test(lines[index])) {
+        quote.push(lines[index].replace(/^\s*>\s?/, ''))
+        index += 1
+      }
+      blocks.push(<blockquote key={blocks.length}>{quote.map(renderShironInline).map((part, partIndex) => <div key={partIndex}>{part}</div>)}</blockquote>)
+      continue
+    }
+
+    const paragraph: string[] = [line]
+    index += 1
+    while (index < lines.length && lines[index].trim() && !isMarkdownBlockStart(lines, index)) {
+      paragraph.push(lines[index])
+      index += 1
+    }
+    blocks.push(<p key={blocks.length}>{renderShironInline(paragraph.join('\n'))}</p>)
+  }
+
+  return <div className="shiron-rich-content" dir="auto">{blocks}</div>
+}
+
 function widgetHeading(type: WidgetType): string {
   if (type === 'training') return 'برنامه تمرین'
   if (type === 'match') return 'اطلاعات مسابقه'
@@ -170,6 +333,8 @@ function widgetSummary(type: WidgetType, item: Record<string, unknown>): string[
 
 export default function Messenger({ user, data }: { user: User; data: AppData }) {
   const [items, setItems] = useState<Message[]>([])
+  const [shironItems, setShironItems] = useState<Message[]>([])
+  const [assistantMode, setAssistantMode] = useState(false)
   const [text, setText] = useState('')
   const [status, setStatus] = useState('در حال اتصال...')
   const [connected, setConnected] = useState(false)
@@ -371,6 +536,46 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
   }, [user.id])
 
   useEffect(() => {
+    let cancelled = false
+    const token = getToken()
+
+    if (!token) return () => { cancelled = true }
+
+    void fetch(`/api/shiron/history?token=${encodeURIComponent(token)}`)
+      .then(async response => {
+        if (!response.ok) return null
+        return await response.json() as ShironHistoryResponse
+      })
+      .then(result => {
+        if (cancelled || !Array.isArray(result?.history)) return
+
+        const saved = result.history.map((entry, index): Message => ({
+          id: `shiron-history-${index}-${entry.createdAt}`,
+          senderId: entry.role === 'assistant' ? 'shiron' : user.id,
+          senderName: entry.role === 'assistant' ? 'شیرون' : user.name,
+          senderRole: entry.role === 'assistant' ? 'bot' : user.role,
+          text: entry.content,
+          createdAt: entry.createdAt,
+          senderIsBot: entry.role === 'assistant',
+          privateShiron: true
+        }))
+
+        setShironItems(old => {
+          const seen = new Set(old.map(item => `${item.senderRole}:${item.createdAt}:${item.text}`))
+          return [
+            ...saved.filter(item => !seen.has(`${item.senderRole}:${item.createdAt}:${item.text}`)),
+            ...old
+          ].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+        })
+      })
+      .catch(() => {
+        // The assistant history can be loaded again the next time this component mounts.
+      })
+
+    return () => { cancelled = true }
+  }, [user.id, user.name, user.role])
+
+  useEffect(() => {
     if (!autoScroll.current) return
 
     const frame = window.requestAnimationFrame(() => {
@@ -379,7 +584,7 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
     })
 
     return () => window.cancelAnimationFrame(frame)
-  }, [items])
+  }, [items, shironItems, assistantMode])
 
   function sendEnvelope(payload: Envelope): boolean {
     const socket = ws.current
@@ -411,26 +616,30 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
     }
 
     setShironBusy(true)
-    setShironStatus('شیرون در حال پاسخ‌گویی است...')
+    setShironStatus('شیرون داره روی سؤالت فکر می‌کنه...')
     try {
       const response = await fetch(`/api/shiron/chat?token=${encodeURIComponent(token)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: question })
+        body: JSON.stringify({ message: question.slice(0, 1200) })
       })
       const result = await response.json() as ShironResponse
       if (!response.ok || !result.success || !result.answer?.trim()) {
         throw new Error(result.error || 'پاسخی از شیرون دریافت نشد.')
       }
 
-      const sent = sendEnvelope({
-        kind: 'shiron',
-        query: question.slice(0, 300),
-        answer: result.answer.trim().slice(0, 1100)
-      })
-      setShironStatus(sent
-        ? 'پاسخ شیرون در گفتگوی تیم منتشر شد.'
-        : 'پاسخ آماده شد، اما اتصال پیام‌رسان قطع است.')
+      const answer: Message = {
+        id: `shiron-answer-${crypto.randomUUID()}`,
+        senderId: 'shiron',
+        senderName: 'شیرون',
+        senderRole: 'bot',
+        text: result.answer.trim().slice(0, 12000),
+        createdAt: new Date().toISOString(),
+        senderIsBot: true,
+        privateShiron: true
+      }
+      setShironItems(old => [...old, answer])
+      setShironStatus('پاسخ آماده شد؛ این گفتگو فقط برای حساب شماست.')
     } catch (error) {
       setShironStatus(error instanceof Error ? error.message : 'ارتباط با شیرون برقرار نشد.')
     } finally {
@@ -438,18 +647,58 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
     }
   }
 
+  async function clearShironHistory() {
+    const token = getToken()
+    if (!token) return
+    if (!window.confirm('تاریخچهٔ گفتگوی خصوصی شما با شیرون پاک شود؟')) return
+
+    try {
+      const response = await fetch(`/api/shiron/history?token=${encodeURIComponent(token)}`, {
+        method: 'DELETE'
+      })
+      if (!response.ok) throw new Error('پاک‌کردن تاریخچه انجام نشد.')
+      setShironItems([])
+      setShironStatus('تاریخچهٔ گفتگوی خصوصی پاک شد.')
+    } catch (error) {
+      setShironStatus(error instanceof Error ? error.message : 'پاک‌کردن تاریخچه انجام نشد.')
+    }
+  }
+
   function send(event?: FormEvent) {
     event?.preventDefault()
     const value = text.trim()
-    if (!value) return
+    if (!value || shironBusy) return
+
+    const mentionsShiron = /@?شیرون/i.test(value)
+    if (assistantMode || mentionsShiron) {
+      const question = assistantMode
+        ? value
+        : value.replace(/@?شیرون/gi, '').replace(/[،,:：]/g, ' ').trim()
+          || 'سلام شیرون! خودت رو معرفی کن و بگو توی باشگاه چه کمک‌هایی می‌کنی.'
+
+      setAssistantMode(true)
+      setReply(null)
+      setEditing(null)
+      setShowTools(false)
+      setShowPoll(false)
+      setText('')
+      setShowEmoji(false)
+
+      const userQuestion: Message = {
+        id: `shiron-question-${crypto.randomUUID()}`,
+        senderId: user.id,
+        senderName: user.name,
+        senderRole: user.role,
+        text: question.slice(0, 1200),
+        createdAt: new Date().toISOString(),
+        privateShiron: true
+      }
+      setShironItems(old => [...old, userQuestion])
+      void askShiron(question)
+      return
+    }
 
     if (!sendEnvelope({ kind: 'message', text: value, replyTo: reply?.id, font })) return
-
-    if (/@?شیرون/i.test(value)) {
-      const question = value.replace(/@?شیرون/gi, '').replace(/[،,:：]/g, ' ').trim()
-        || 'درباره باشگاه ورجا چه می‌دانی؟'
-      void askShiron(question)
-    }
 
     setText('')
     setReply(null)
@@ -614,34 +863,57 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
     }
   }
 
+  const activeItems = assistantMode ? shironItems : items
+
   const filteredItems = useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
-    if (!query) return items
-    return items.filter(message =>
+    if (!query) return activeItems
+    return activeItems.filter(message =>
       message.text.toLocaleLowerCase().includes(query) ||
       message.senderName.toLocaleLowerCase().includes(query)
     )
-  }, [items, search])
+  }, [activeItems, search])
 
   const messageIndex = useMemo(
-    () => new Map(items.map(item => [item.id, item])),
-    [items]
+    () => new Map(activeItems.map(item => [item.id, item])),
+    [activeItems]
   )
   const messageById = (id?: string) => id ? messageIndex.get(id) : undefined
 
   return (
     <div className={`messenger-shell xvr-advanced ${glow ? 'xvr-messenger-glow' : ''}`}>
       <div className="messenger-top">
-        <div className="messenger-avatar">V</div>
+        <div className="messenger-avatar">{assistantMode ? 'ش' : 'V'}</div>
         <div className="messenger-heading">
-          <b>گفتگوی عمومی ورجا</b>
-          <small>{items.length} پیام · {status}</small>
+          <b>{assistantMode ? 'گفتگوی خصوصی با شیرون' : 'گفتگوی عمومی ورجا'}</b>
+          <small>{assistantMode ? `${shironItems.length} پیام خصوصی · دستیار باشگاه` : `${items.length} پیام · ${status}`}</small>
         </div>
-        <i className={connected ? 'online-dot' : 'offline-dot'} title={connected ? 'متصل' : 'قطع ارتباط'} />
+        {!assistantMode && <i className={connected ? 'online-dot' : 'offline-dot'} title={connected ? 'متصل' : 'قطع ارتباط'} />}
+        <button
+          type="button"
+          className="xvr-ai-switch"
+          onClick={() => {
+            setAssistantMode(value => !value)
+            setReply(null)
+            setEditing(null)
+            setText('')
+            setShowPoll(false)
+            setShowTools(false)
+          }}
+          title={assistantMode ? 'بازگشت به گفتگوی عمومی تیم' : 'رفتن به گفتگوی خصوصی با شیرون'}
+        >{assistantMode ? '⚽ گفتگوی تیم' : '🤖 شیرون'}</button>
+        {assistantMode && <button type="button" className="xvr-tool" onClick={() => void clearShironHistory()} title="پاک‌کردن تاریخچه شیرون">🗑</button>}
         <button type="button" className="xvr-tool" onClick={() => setSearchOpen(value => !value)} title="جست‌وجوی پیام">🔎</button>
         <button type="button" className="xvr-tool" onClick={() => setGlow(value => !value)} title="تغییر جلوه">✨</button>
         <button type="button" className="xvr-tool" onClick={() => void toggleNotifications()} title="اعلان‌ها">{notifications ? '🔔' : '🔕'}</button>
       </div>
+
+      {assistantMode && (
+        <div className="shiron-private-note">
+          <span>🔒</span>
+          <span>گفتگوی خصوصی شماست؛ سؤال و جواب‌ها در گفتگوی عمومی تیم منتشر نمی‌شوند.</span>
+        </div>
+      )}
 
       {searchOpen && (
         <div className="xvr-search">
@@ -706,23 +978,36 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
                   <strong>{String(payload.item.title ?? payload.item.name ?? message.text)}</strong>
                   {widgetSummary(payload.widgetType, payload.item).map((line, index) => <span key={`${message.id}-widget-${index}`}>{line}</span>)}
                 </div>
+              ) : message.senderIsBot ? (
+                <ShironRichText text={message.text} />
               ) : (
                 <p style={{ fontFamily: message.font && message.font !== 'inherit' ? message.font : undefined }}>{message.text}</p>
               )}
 
-              <div className="xvr-message-footer"><time>{formatDate(message.createdAt)}</time>{own && <span className="xvr-edited">پیام شما</span>}</div>
-
-              <div className="xvr-message-actions">
-                <button type="button" onClick={() => { setReply(message); setEditing(null); setText('') }}>↩ پاسخ</button>
-                <button type="button" onClick={() => void copyMessage(message)}>کپی</button>
-                {own && !isPoll && !isWidget && !message.senderIsBot && <button type="button" onClick={() => startEdit(message)}>ویرایش</button>}
-                {canDelete && <button type="button" onClick={() => deleteMessage(message)}>حذف</button>}
-                <div className="xvr-reaction-picker">
-                  {EMOJIS.map(emoji => <button type="button" key={emoji} title={`واکنش ${emoji}`} onClick={() => toggleReaction(message, emoji)}>{emoji}</button>)}
-                </div>
+              <div className="xvr-message-footer">
+                <time>{formatDate(message.createdAt)}</time>
+                {message.privateShiron
+                  ? <span className="xvr-edited">گفتگوی خصوصی</span>
+                  : own && <span className="xvr-edited">پیام شما</span>}
               </div>
 
-              {Object.entries(messageReactions).some(([, users]) => users.length > 0) && (
+              {message.privateShiron ? (
+                <div className="xvr-message-actions shiron-private-actions">
+                  <button type="button" onClick={() => void copyMessage(message)}>کپی متن</button>
+                </div>
+              ) : (
+                <div className="xvr-message-actions">
+                  <button type="button" onClick={() => { setReply(message); setEditing(null); setText('') }}>↩ پاسخ</button>
+                  <button type="button" onClick={() => void copyMessage(message)}>کپی</button>
+                  {own && !isPoll && !isWidget && !message.senderIsBot && <button type="button" onClick={() => startEdit(message)}>ویرایش</button>}
+                  {canDelete && <button type="button" onClick={() => deleteMessage(message)}>حذف</button>}
+                  <div className="xvr-reaction-picker">
+                    {EMOJIS.map(emoji => <button type="button" key={emoji} title={`واکنش ${emoji}`} onClick={() => toggleReaction(message, emoji)}>{emoji}</button>)}
+                  </div>
+                </div>
+              )}
+
+              {!message.privateShiron && Object.entries(messageReactions).some(([, users]) => users.length > 0) && (
                 <div className="xvr-reactions">
                   {Object.entries(messageReactions).map(([emoji, users]) => users.length > 0 ? (
                     <button type="button" key={emoji} className={users.includes(user.id) ? 'selected' : ''} onClick={() => toggleReaction(message, emoji)}>
@@ -735,13 +1020,13 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
           )
         })}
 
-        {!filteredItems.length && <div className="empty">{search ? 'پیامی با این عبارت پیدا نشد.' : 'هنوز پیامی ارسال نشده؛ اولین پیام را شما شروع کنید.'}</div>}
+        {!filteredItems.length && <div className="empty">{search ? 'پیامی با این عبارت پیدا نشد.' : assistantMode ? 'سلام! من شیرونم؛ دستیار باشگاه ورژا. هر سؤالی درباره فوتسال، تمرین، تاکتیک یا اطلاعات ثبت‌شده باشگاه داری بپرس. ⚽' : 'هنوز پیامی ارسال نشده؛ اولین پیام را شما شروع کنید.'}</div>}
         <div ref={end} />
       </div>
 
       {unread > 0 && <button type="button" className="xvr-unread" onClick={goToLatest}>{unread.toLocaleString('fa-IR')} پیام جدید ↓</button>}
 
-      {showTools && (
+      {!assistantMode && showTools && (
         <div className="xvr-compose-emojis xvr-messenger-tools">
           <button type="button" onClick={() => { setShowPoll(value => !value); setShowEmoji(false) }}>📊 ساخت نظرسنجی</button>
           <button type="button" onClick={() => shareWidget('training')}>اشتراک تمرین بعدی</button>
@@ -750,7 +1035,7 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
         </div>
       )}
 
-      {showPoll && (
+      {!assistantMode && showPoll && (
         <form className="xvr-compose-context xvr-poll-builder" onSubmit={createPoll}>
           <div className="xvr-poll-builder-fields">
             <b>ساخت نظرسنجی تیمی</b>
@@ -770,7 +1055,7 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
         </form>
       )}
 
-      {(reply || editing) && (
+      {!assistantMode && (reply || editing) && (
         <div className="xvr-compose-context">
           <div><b>{editing ? 'ویرایش پیام' : `پاسخ به ${reply?.senderName}`}</b><small>{editing ? editing.text : reply?.text}</small></div>
           <button type="button" onClick={editing ? cancelEdit : () => setReply(null)}>✕</button>
@@ -783,21 +1068,27 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
         </div>
       )}
 
-      <form className="message-compose xvr-compose" onSubmit={editing ? event => { event.preventDefault(); saveEdit() } : send}>
+      <form className={`message-compose xvr-compose ${assistantMode ? 'shiron-compose' : ''}`} onSubmit={editing ? event => { event.preventDefault(); saveEdit() } : send}>
         <button type="button" className="xvr-tool" onClick={() => setShowEmoji(value => !value)} title="ایموجی">😊</button>
         <button type="button" className="xvr-tool" onClick={() => setShowTools(value => !value)} title="ابزارهای گفتگو">＋</button>
-        <select aria-label="فونت پیام" value={font} onChange={event => setFont(event.target.value)} disabled={Boolean(editing)}>
+        <select aria-label="فونت پیام" value={font} onChange={event => setFont(event.target.value)} disabled={Boolean(editing) || assistantMode}>
           {FONTS.map(value => <option key={value} value={value}>{value === 'inherit' ? 'فونت پیش‌فرض' : value}</option>)}
         </select>
         <textarea
           value={text}
           onChange={event => setText(event.target.value)}
           onKeyDown={handleKey}
-          maxLength={1100}
+          maxLength={1200}
           rows={1}
-          placeholder={editing ? 'متن ویرایش‌شده را بنویسید...' : connected ? 'پیام خود را بنویسید... برای پرسیدن از شیرون، نامش را بنویسید.' : 'در حال اتصال مجدد؛ می‌توانید تایپ کنید...'}
+          placeholder={editing
+            ? 'متن ویرایش‌شده را بنویسید...'
+            : assistantMode
+              ? 'از شیرون بپرس... (این گفتگو خصوصی است)'
+              : connected
+                ? 'پیام خود را بنویسید... برای گفتگوی خصوصی با شیرون، @شیرون را بنویسید.'
+                : 'در حال اتصال مجدد؛ می‌توانید تایپ کنید...'}
         />
-        <button type="submit" className="btn primary" disabled={!connected || !text.trim() || shironBusy}>
+        <button type="submit" className="btn primary" disabled={(!assistantMode && !connected) || !text.trim() || shironBusy}>
           {editing ? 'ثبت' : shironBusy ? '...' : 'ارسال ↗'}
         </button>
       </form>
