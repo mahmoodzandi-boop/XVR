@@ -312,7 +312,7 @@ function buildTrainingAnalytics(
 
 
 function buildPrivateFinanceSummary(
-  rawPayments: unknown[],
+  rawPayments: unknown,
   playerNames: Map<string, string>
 ): DataRecord {
   let totalPaid = 0;
