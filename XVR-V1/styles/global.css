@@ -3687,3 +3687,182 @@ body {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   XVR FINAL DESIGN PASS — VERJA NOIR
+   Additive visual refinement: no component behavior or layout flow changes.
+========================================================================== */
+
+:root {
+  --xvr-glass: rgba(17, 19, 21, .88);
+  --xvr-glass-raised: rgba(25, 27, 29, .94);
+  --xvr-outline-gold: rgba(217, 180, 93, .22);
+  --xvr-card-shadow: 0 14px 38px rgba(0, 0, 0, .24);
+}
+
+.app-shell {
+  background-image:
+    radial-gradient(ellipse at 86% 0%, rgba(217, 180, 93, .075), transparent 34%),
+    radial-gradient(ellipse at 0% 100%, rgba(47, 91, 67, .065), transparent 30%);
+}
+
+.sidebar {
+  border-inline-end-color: rgba(217, 180, 93, .15);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, .018);
+}
+
+.brand {
+  border-bottom-color: var(--xvr-outline-gold);
+}
+
+.brand-mark {
+  box-shadow:
+    0 0 0 5px rgba(217, 180, 93, .035),
+    0 10px 28px rgba(0, 0, 0, .22),
+    inset 0 0 18px rgba(217, 180, 93, .09);
+}
+
+.nav-item {
+  border-radius: 12px;
+  transition:
+    color var(--xvr-motion-base) var(--xvr-ease-out),
+    background var(--xvr-motion-base) var(--xvr-ease-out),
+    border-color var(--xvr-motion-base) var(--xvr-ease-out),
+    transform var(--xvr-motion-base) var(--xvr-ease-out);
+}
+
+.nav-item:hover {
+  border-color: rgba(217, 180, 93, .13);
+  transform: translateX(-2px);
+}
+
+.nav-item.active {
+  border-color: rgba(217, 180, 93, .2);
+  background: linear-gradient(100deg, rgba(217, 180, 93, .12), rgba(217, 180, 93, .035));
+  box-shadow: inset -2px 0 0 var(--xvr-gold-400);
+}
+
+.topbar {
+  border-bottom-color: rgba(217, 180, 93, .16);
+  background: linear-gradient(105deg, rgba(19, 21, 22, .96), rgba(12, 14, 15, .9));
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .12);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.panel,
+.settings-card,
+.announcement,
+.video-card,
+.tactic-control-card,
+.tactics-canvas-panel {
+  border-color: var(--xvr-outline-gold);
+  background: linear-gradient(155deg, rgba(24, 26, 28, .96), rgba(16, 18, 19, .98));
+  box-shadow: var(--xvr-card-shadow);
+  transition:
+    border-color var(--xvr-motion-base) var(--xvr-ease-out),
+    box-shadow var(--xvr-motion-base) var(--xvr-ease-out),
+    transform var(--xvr-motion-base) var(--xvr-ease-out);
+}
+
+.panel:hover,
+.announcement:hover,
+.video-card:hover,
+.tactic-control-card:hover {
+  border-color: rgba(217, 180, 93, .34);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, .3), 0 0 24px rgba(217, 180, 93, .045);
+  transform: translateY(-2px);
+}
+
+.panel-heading {
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, .045);
+}
+
+.xvr-stat-card,
+.stat-card {
+  border-color: rgba(217, 180, 93, .18);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .19);
+  transition:
+    border-color var(--xvr-motion-base) var(--xvr-ease-out),
+    box-shadow var(--xvr-motion-base) var(--xvr-ease-out),
+    transform var(--xvr-motion-base) var(--xvr-ease-out);
+}
+
+.xvr-stat-card:hover,
+.stat-card:hover {
+  border-color: rgba(217, 180, 93, .38);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, .26), var(--xvr-glow-gold);
+  transform: translateY(-3px);
+}
+
+:where(.btn, .icon-btn, .xvr-quick-links button):not(:disabled) {
+  transition:
+    color var(--xvr-motion-fast) var(--xvr-ease-out),
+    background var(--xvr-motion-fast) var(--xvr-ease-out),
+    border-color var(--xvr-motion-fast) var(--xvr-ease-out),
+    box-shadow var(--xvr-motion-fast) var(--xvr-ease-out),
+    transform var(--xvr-motion-fast) var(--xvr-ease-out);
+}
+
+:where(.field input, .field select, .field textarea, .search-box, .message-compose input):focus-visible {
+  border-color: rgba(230, 195, 111, .7);
+  box-shadow: var(--xvr-focus-ring);
+}
+
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border: 1px solid rgba(217, 180, 93, .14);
+  border-radius: var(--xvr-radius-md);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217, 180, 93, .4) transparent;
+}
+
+.toast {
+  border: 1px solid rgba(217, 180, 93, .24);
+  background: rgba(20, 22, 23, .96);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, .34);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    box-shadow: 0 5px 18px rgba(0, 0, 0, .14);
+  }
+
+  .panel,
+  .settings-card,
+  .announcement,
+  .video-card,
+  .tactic-control-card,
+  .tactics-canvas-panel {
+    border-radius: 14px;
+  }
+
+  .panel:hover,
+  .announcement:hover,
+  .video-card:hover,
+  .tactic-control-card:hover,
+  .xvr-stat-card:hover,
+  .stat-card:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-item,
+  .panel,
+  .settings-card,
+  .announcement,
+  .video-card,
+  .tactic-control-card,
+  .tactics-canvas-panel,
+  .xvr-stat-card,
+  .stat-card,
+  :where(.btn, .icon-btn, .xvr-quick-links button) {
+    transition: none !important;
+  }
+}
