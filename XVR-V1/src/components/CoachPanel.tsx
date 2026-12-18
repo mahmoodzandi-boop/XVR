@@ -396,4 +396,4 @@ function CoachPanel({ data, user, setActive }: Props) {
   );
 }
 
-function CoachPanel(
+export default memo(CoachPanel)
