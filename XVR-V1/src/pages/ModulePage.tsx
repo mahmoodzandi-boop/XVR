@@ -1,4 +1,4 @@
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, HTMLInputTypeAttribute, ReactNode } from 'react'
 import type {
   AppData,
@@ -135,7 +135,7 @@ function formatNumber(value: number): string {
   return safeNumber(value).toLocaleString('fa-IR')
 }
 
-export default function ModulePage({
+function ModulePage({
   module,
   data,
   user,
@@ -1109,4 +1109,5 @@ function Settings({
     </div>
   )
 }
-   
+
+function ModulePage(
