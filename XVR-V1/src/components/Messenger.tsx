@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import type { User, AppData, Training, Match, Tactic } from '../types'
 import { getToken } from '../services/storage'
@@ -76,7 +76,8 @@ function toVisibleMessage(message: Message, payload: Envelope | null): Message |
 }
 
 function replayHistory(messages: Message[]) {
-  const visible: Message[] = []
+  const visibleById = new Map<string, Message>()
+  const order: string[] = []
   const reactions: ReactionMap = {}
   const votes: VoteMap = {}
 
@@ -84,18 +85,20 @@ function replayHistory(messages: Message[]) {
     const payload = unpack(message.text)
 
     if (payload?.kind === 'delete') {
-      const index = visible.findIndex(item => item.id === payload.targetId)
-      if (index >= 0) visible.splice(index, 1)
+      visibleById.delete(payload.targetId)
       delete reactions[payload.targetId]
       delete votes[payload.targetId]
       continue
     }
 
     if (payload?.kind === 'edit') {
-      const target = visible.find(item => item.id === payload.targetId)
+      const target = visibleById.get(payload.targetId)
       if (target && target.senderId === message.senderId && !target.senderIsBot) {
-        target.text = payload.text
-        target.payload = { kind: 'message', text: payload.text, font: target.font }
+        visibleById.set(target.id, {
+          ...target,
+          text: payload.text,
+          payload: { kind: 'message', text: payload.text, font: target.font }
+        })
       }
       continue
     }
@@ -116,10 +119,20 @@ function replayHistory(messages: Message[]) {
     }
 
     const item = toVisibleMessage(message, payload)
-    if (item && !visible.some(existing => existing.id === item.id)) visible.push(item)
+    if (item && !visibleById.has(item.id)) {
+      visibleById.set(item.id, item)
+      order.push(item.id)
+    }
   }
 
-  return { items: visible, reactions, votes }
+  return {
+    items: order.flatMap(id => {
+      const item = visibleById.get(id)
+      return item ? [item] : []
+    }),
+    reactions,
+    votes
+  }
 }
 
 function widgetHeading(type: WidgetType): string {
@@ -272,9 +285,7 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
         }
       }
 
-      if (autoScroll.current) {
-        requestAnimationFrame(() => end.current?.scrollIntoView({ behavior: 'smooth' }))
-      } else {
+      if (!autoScroll.current) {
         setUnread(value => value + 1)
       }
     }
@@ -359,7 +370,14 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
   }, [user.id])
 
   useEffect(() => {
-    if (autoScroll.current) end.current?.scrollIntoView({ behavior: 'smooth' })
+    if (!autoScroll.current) return
+
+    const frame = window.requestAnimationFrame(() => {
+      const container = list.current
+      if (container) container.scrollTop = container.scrollHeight
+    })
+
+    return () => window.cancelAnimationFrame(frame)
   }, [items])
 
   function sendEnvelope(payload: Envelope): boolean {
@@ -495,7 +513,8 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
   function goToLatest() {
     autoScroll.current = true
     setUnread(0)
-    end.current?.scrollIntoView({ behavior: 'smooth' })
+    const container = list.current
+    if (container) container.scrollTo({ top: container.scrollHeight, behavior: 'auto' })
   }
 
   function handleScroll() {
@@ -594,12 +613,20 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
     }
   }
 
-  const filteredItems = items.filter(message => {
+  const filteredItems = useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
-    return !query || message.text.toLocaleLowerCase().includes(query)
-      || message.senderName.toLocaleLowerCase().includes(query)
-  })
-  const messageById = (id?: string) => items.find(item => item.id === id)
+    if (!query) return items
+    return items.filter(message =>
+      message.text.toLocaleLowerCase().includes(query) ||
+      message.senderName.toLocaleLowerCase().includes(query)
+    )
+  }, [items, search])
+
+  const messageIndex = useMemo(
+    () => new Map(items.map(item => [item.id, item])),
+    [items]
+  )
+  const messageById = (id?: string) => id ? messageIndex.get(id) : undefined
 
   return (
     <div className={`messenger-shell xvr-advanced ${glow ? 'xvr-messenger-glow' : ''}`}>
