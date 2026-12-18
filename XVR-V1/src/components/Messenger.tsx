@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
+import './Messenger.css'
 import type { User, AppData, Training, Match, Tactic } from '../types'
 import { getToken } from '../services/storage'
 
