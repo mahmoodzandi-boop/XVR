@@ -3,6 +3,7 @@ import {
   lazy,
   Suspense,
   useCallback,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -947,9 +948,10 @@ export default function App() {
     [allowed]
   )
 
+  const deferredSearch = useDeferredValue(search)
   const searchResults = useMemo(
-    () => buildSearchResults(data, search, allowedModules),
-    [data, search, allowedModules]
+    () => buildSearchResults(data, deferredSearch, allowedModules),
+    [data, deferredSearch, allowedModules]
   )
 
   const connectionLabel =
