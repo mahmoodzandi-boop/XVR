@@ -36,6 +36,10 @@ jobs:
         working-directory: XVR-V1
         run: npm ci
 
+      - name: Run static analysis
+        working-directory: XVR-V1
+        run: npm run lint
+
       - name: Build production assets
         working-directory: XVR-V1
         run: npm run build
