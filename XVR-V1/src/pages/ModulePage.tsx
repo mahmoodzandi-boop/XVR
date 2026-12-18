@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, HTMLInputTypeAttribute, ReactNode } from 'react'
 import type {
   AppData,
@@ -158,7 +158,8 @@ export default function ModulePage({
   const isAdmin = user.role === 'admin'
   const canEdit = isAdmin || user.role === 'coach'
   const canEditTactics = canEdit || user.role === 'captain'
-  const normalizedQuery = useMemo(() => normalizeSearch(query.trim()), [query])
+  const deferredQuery = useDeferredValue(query)
+  const normalizedQuery = useMemo(() => normalizeSearch(deferredQuery.trim()), [deferredQuery])
 
   useEffect(() => {
     setQuery('')
