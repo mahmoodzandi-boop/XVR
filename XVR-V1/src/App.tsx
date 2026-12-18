@@ -29,7 +29,7 @@ const CoachPanel = lazy(() => import('./components/CoachPanel'))
 
 const APP_VERSION = '3.2.0'
 const API = '/api'
-const POLL_INTERVAL = 30000
+const POLL_INTERVAL = 60000
 const API_TIMEOUT_MS = 15000
 const MAX_ACTIVITY_ITEMS = 80
 
