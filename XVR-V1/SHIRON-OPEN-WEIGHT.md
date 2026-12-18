@@ -37,3 +37,24 @@ The Messenger has a dedicated private Shiron mode. Messages beginning with `@ش�
 Shiron answers are rendered with a safe Markdown subset: headings, paragraphs, ordered and unordered lists, block quotes, inline emphasis, code and horizontally scrollable tables. Raw HTML is not rendered.
 
 The assistant is read-only in this release. It can explain and analyze the club data passed to it, but it does not create, edit or delete team records.
+
+
+## Shiron Club Agent 1.2.0
+
+### Public team chat and private assistant
+- In the public team chat, writing `@شیرون` posts the question to the group and Shiron's answer returns as a visible bot message.
+- The separate Shiron button keeps a private, per-user assistant conversation. Private questions and financial details are never copied to the public group.
+- Group history is stored separately from every user's private history.
+
+### Long-term memory
+- Private user memory: explicit, non-sensitive preferences and learning goals saved only for that account.
+- Coach memory: private club policies and facts saved by a coach/admin/owner; never injected into public group answers.
+- Team memory: only explicitly approved, non-sensitive facts marked for all players.
+- Each memory bucket stores up to 40 entries; retrieval selects up to 12 relevant items. Conversation history keeps up to 100 messages per private account and up to 100 messages for the team thread.
+- Players can clear their own memory; clearing chat history does not silently erase saved memories.
+
+### Finance and operational actions
+- Finance summaries are calculated from XVR payment records, in Toman, and are injected only into a privileged user's private chat. A group request for financial data receives a refusal.
+- Shiron can draft an announcement using the live data and coach-only memory. It creates a five-minute, single-use preview. A coach/admin/owner must explicitly confirm before the announcement is inserted into the existing XVR announcements collection.
+- Announcement creation uses the same `canEditData(user, "announcements")` permission check, updates the central data revision, writes an audit event, and triggers the existing WebSocket data sync.
+- Other record-writing or deletion operations are not active yet; the model cannot bypass XVR's existing permissions or claim that an unsupported action succeeded.
