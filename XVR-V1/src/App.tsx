@@ -1,5 +1,7 @@
 
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -19,8 +21,8 @@ import {
 } from './services/storage'
 import { can, roleLabel } from './services/auth'
 import Login from './pages/Login'
-import ModulePage from './pages/ModulePage'
-import CoachPanel from './components/CoachPanel'
+const ModulePage = lazy(() => import('./pages/ModulePage'))
+const CoachPanel = lazy(() => import('./components/CoachPanel'))
 import StatCard from './components/StatCard'
 import Icon from './components/Icons'
 
@@ -1431,7 +1433,16 @@ export default function App() {
             if (notificationsOpen) setNotificationsOpen(false)
           }}
         >
-          {page}
+          <Suspense
+            fallback={
+              <div className="xvr-module-loading" role="status" aria-live="polite">
+                <span className="xvr-module-loading-mark">XVR</span>
+                <span>در حال آماده‌سازی این بخش...</span>
+              </div>
+            }
+          >
+            {page}
+          </Suspense>
         </div>
 
         <footer className="app-footer">
