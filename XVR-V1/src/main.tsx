@@ -57,6 +57,9 @@ class XvrErrorBoundary extends Component<
   ) {
     console.error('[XVR] Application error:', error)
     console.error('[XVR] Component stack:', info.componentStack)
+
+    // Reveal the React error screen instead of leaving the HTML loader on top.
+    window.dispatchEvent(new Event('xvr:app-ready'))
   }
 
   retry = () => {
@@ -203,6 +206,7 @@ function ServiceWorkerManager() {
     let disposed = false
     let registration: ServiceWorkerRegistration | null = null
     let updateInterval: number | null = null
+    let startupTimer: number | null = null
 
     const inspectWaitingWorker = () => {
       if (
@@ -287,8 +291,9 @@ function ServiceWorkerManager() {
         window.addEventListener('online', checkForUpdates)
         document.addEventListener('visibilitychange', handleVisibilityChange)
 
+        // register() already performs an update check. Avoid a duplicate
+        // network request during the first screen render.
         inspectWaitingWorker()
-        void checkForUpdates()
 
         updateInterval = window.setInterval(
           () => void checkForUpdates(),
@@ -301,7 +306,15 @@ function ServiceWorkerManager() {
       }
     }
 
-    const start = () => void registerWorker()
+    const start = () => {
+      if (disposed || startupTimer !== null) return
+
+      // Keep service-worker work off the critical first-render path.
+      startupTimer = window.setTimeout(() => {
+        startupTimer = null
+        if (!disposed) void registerWorker()
+      }, 1000)
+    }
 
     if (document.readyState === 'complete') {
       start()
@@ -322,6 +335,10 @@ function ServiceWorkerManager() {
       registration?.removeEventListener('updatefound', handleUpdateFound)
 
       if (updateInterval !== null) window.clearInterval(updateInterval)
+      if (startupTimer !== null) {
+        window.clearTimeout(startupTimer)
+        startupTimer = null
+      }
       if (reloadTimerRef.current !== null) {
         window.clearTimeout(reloadTimerRef.current)
         reloadTimerRef.current = null
@@ -420,27 +437,17 @@ function StartupScreen() {
 ===================================================== */
 
 function XvrRoot() {
-  const [ready, setReady] = useState(false)
-
   useEffect(() => {
-    let secondFrame = 0
-
-    const firstFrame = requestAnimationFrame(() => {
-      secondFrame = requestAnimationFrame(() => {
-        setReady(true)
-      })
+    // The HTML loader is already visible while the app bundle is loading.
+    // Reveal the committed React UI after its first browser paint.
+    const frame = window.requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('xvr:app-ready'))
     })
 
-    return () => {
-      cancelAnimationFrame(firstFrame)
-      cancelAnimationFrame(secondFrame)
-    }
+    return () => window.cancelAnimationFrame(frame)
   }, [])
 
-  if (!ready) {
-    return <StartupScreen />
-  }
-
+  // Mount the application immediately; do not add a second startup screen.
   return (
     <>
       <NetworkStatus />
