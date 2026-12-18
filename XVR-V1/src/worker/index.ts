@@ -1566,7 +1566,7 @@ export class ChatRoom {
     if (!normalized || normalized.length < 5) return false;
 
     const containsSensitiveContent =
-      /09\d{9}|\b\d{16}\b|شماره\s*(تلفن|موبایل|کارت)|رمز\s*(عبور|ورود)|کد\s*(ورود|ملی)|آدرس\s*(خانه|منزل)|اطلاعات\s*پزشکی|بیماری|دارو/i.test(normalized);
+      /09\d{9}|\b\d{16}\b|شماره\s*(تلفن|موبایل|کارت)|رمز\s*(عبور|ورود)|کد\s*(ورود|ملی)|آدرس\s*(خانه|منزل)|اطلاعات\s*پزشکی|بیماری|دارو|آسیب|مصدوم|درد|درمان|پزشک/i.test(normalized);
 
     if (containsSensitiveContent) return false;
 
@@ -3337,6 +3337,10 @@ export class ChatRoom {
           "admin-overview",
           "role-aware-notification-delivery",
           "shiron-ai-chat",
+          "shiron-group-chat",
+          "shiron-long-term-memory",
+          "shiron-private-finance-report",
+          "shiron-confirmed-announcement-actions",
           "shiron-open-weight-qwen",
           "shiron-live-club-context",
           "shiron-private-history",
