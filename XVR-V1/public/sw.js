@@ -1,5 +1,5 @@
 
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE_PREFIX = 'xvr-';
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${VERSION}`;
 const ASSET_CACHE = `${CACHE_PREFIX}assets-${VERSION}`;
@@ -22,7 +22,7 @@ self.addEventListener('install', event => {
     await Promise.all(
       SHELL_FILES.map(async path => {
         try {
-          const response = await fetch(path, { cache: 'reload' });
+          const response = await fetch(path, { cache: 'no-store' });
           if (response.ok) {
             await cache.put(path, response);
           }
@@ -94,7 +94,7 @@ self.addEventListener('activate', event => {
 
 async function networkFirst(request) {
   try {
-    const response = await fetch(request);
+    const response = await fetch(new Request(request, { cache: 'no-store' }));
 
     if (response.ok) {
       const cache = await caches.open(SHELL_CACHE);
