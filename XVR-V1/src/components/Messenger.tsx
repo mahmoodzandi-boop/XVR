@@ -1103,10 +1103,10 @@ export default function Messenger({ user, data }: { user: User; data: AppData })
 
       <form className={`message-compose xvr-compose ${assistantMode ? 'shiron-compose' : ''}`} onSubmit={editing ? event => { event.preventDefault(); saveEdit() } : send}>
         <button type="button" className="xvr-tool" onClick={() => setShowEmoji(value => !value)} title="ایموجی">😊</button>
-        <button type="button" className="xvr-tool" onClick={() => setShowTools(value => !value)} title="ابزارهای گفتگو">＋</button>
-        <select aria-label="فونت پیام" value={font} onChange={event => setFont(event.target.value)} disabled={Boolean(editing) || assistantMode}>
+        {!assistantMode && <button type="button" className="xvr-tool" onClick={() => setShowTools(value => !value)} title="ابزارهای گفتگو">＋</button>}
+        {!assistantMode && <select aria-label="فونت پیام" value={font} onChange={event => setFont(event.target.value)} disabled={Boolean(editing) || assistantMode}>
           {FONTS.map(value => <option key={value} value={value}>{value === 'inherit' ? 'فونت پیش‌فرض' : value}</option>)}
-        </select>
+        </select>}
         <textarea
           value={text}
           onChange={event => setText(event.target.value)}
