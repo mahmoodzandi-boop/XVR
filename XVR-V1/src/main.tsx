@@ -18,7 +18,7 @@ import '../styles/global.css'
 
 const APP_NAME = 'XVR'
 const APP_SUBTITLE = 'VERJA FUTSAL CLUB'
-const APP_VERSION = '3.2.0'
+const APP_VERSION = '3.2.1'
 
 /* =====================================================
    ERROR BOUNDARY
@@ -196,12 +196,13 @@ function NetworkStatus() {
 function ServiceWorkerManager() {
   const [updateReady, setUpdateReady] = useState(false)
   const [applying, setApplying] = useState(false)
+  const [serverVersion, setServerVersion] = useState<string | null>(null)
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null)
   const reloadTimerRef = useRef<number | null>(null)
   const hasReloadedRef = useRef(false)
 
   useEffect(() => {
-    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+    if (!import.meta.env.PROD) return
 
     let disposed = false
     let registration: ServiceWorkerRegistration | null = null
@@ -212,9 +213,47 @@ function ServiceWorkerManager() {
       if (
         !disposed &&
         registration?.waiting &&
-        navigator.serviceWorker.controller
+        navigator.serviceWorker?.controller
       ) {
         setUpdateReady(true)
+      }
+    }
+
+    const checkServerVersion = async () => {
+      if (
+        disposed ||
+        !navigator.onLine ||
+        document.visibilityState === 'hidden'
+      ) return
+
+      try {
+        const response = await fetch(
+          '/api/version?client=' + encodeURIComponent(APP_VERSION) + '&check=' + Date.now(),
+          {
+            method: 'GET',
+            cache: 'no-store',
+            headers: { Accept: 'application/json' }
+          }
+        )
+
+        if (!response.ok) return
+
+        const result = await response.json() as { version?: unknown }
+        if (
+          disposed ||
+          typeof result.version !== 'string' ||
+          !result.version.trim()
+        ) return
+
+        setServerVersion(result.version)
+
+        if (result.version !== APP_VERSION) {
+          setUpdateReady(true)
+        } else if (!registration?.waiting) {
+          setUpdateReady(false)
+        }
+      } catch (error) {
+        console.warn('[XVR] Server version check failed:', error)
       }
     }
 
@@ -251,17 +290,22 @@ function ServiceWorkerManager() {
     const checkForUpdates = async () => {
       if (
         disposed ||
-        !registration ||
         !navigator.onLine ||
         document.visibilityState === 'hidden'
       ) return
 
-      try {
-        await registration.update()
-        inspectWaitingWorker()
-      } catch (error) {
-        console.warn('[XVR] Update check failed:', error)
+      const checks: Promise<unknown>[] = [checkServerVersion()]
+
+      if (registration) {
+        checks.push(
+          registration.update().catch(error => {
+            console.warn('[XVR] Service Worker update check failed:', error)
+          })
+        )
       }
+
+      await Promise.allSettled(checks)
+      inspectWaitingWorker()
     }
 
     const handleVisibilityChange = () => {
@@ -272,6 +316,8 @@ function ServiceWorkerManager() {
     }
 
     const registerWorker = async () => {
+      if (!('serviceWorker' in navigator)) return
+
       try {
         const nextRegistration = await navigator.serviceWorker.register(
           '/sw.js',
@@ -288,16 +334,13 @@ function ServiceWorkerManager() {
           'controllerchange',
           handleControllerChange
         )
-        window.addEventListener('online', checkForUpdates)
-        document.addEventListener('visibilitychange', handleVisibilityChange)
 
-        // register() already performs an update check. Avoid a duplicate
-        // network request during the first screen render.
         inspectWaitingWorker()
+        void checkForUpdates()
 
         updateInterval = window.setInterval(
           () => void checkForUpdates(),
-          30 * 60 * 1000
+          60 * 1000
         )
       } catch (error) {
         if (!disposed) {
@@ -306,39 +349,56 @@ function ServiceWorkerManager() {
       }
     }
 
-    const start = () => {
+    const handleStart = () => {
       if (disposed || startupTimer !== null) return
 
-      // Keep service-worker work off the critical first-render path.
       startupTimer = window.setTimeout(() => {
         startupTimer = null
         if (!disposed) void registerWorker()
       }, 1000)
     }
 
-    if (document.readyState === 'complete') {
-      start()
+    // Version polling also works when Service Worker support is unavailable.
+    void checkServerVersion()
+
+    window.addEventListener('focus', checkForUpdates)
+    window.addEventListener('pageshow', checkForUpdates)
+    window.addEventListener('online', checkForUpdates)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    if ('serviceWorker' in navigator) {
+      if (document.readyState === 'complete') {
+        handleStart()
+      } else {
+        window.addEventListener('load', handleStart, { once: true })
+      }
     } else {
-      window.addEventListener('load', start, { once: true })
+      updateInterval = window.setInterval(
+        () => void checkForUpdates(),
+        60 * 1000
+      )
     }
 
     return () => {
       disposed = true
       registrationRef.current = null
-      window.removeEventListener('load', start)
+      window.removeEventListener('load', handleStart)
+      window.removeEventListener('focus', checkForUpdates)
+      window.removeEventListener('pageshow', checkForUpdates)
       window.removeEventListener('online', checkForUpdates)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
-      navigator.serviceWorker.removeEventListener(
-        'controllerchange',
-        handleControllerChange
-      )
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener(
+          'controllerchange',
+          handleControllerChange
+        )
+      }
+
       registration?.removeEventListener('updatefound', handleUpdateFound)
 
       if (updateInterval !== null) window.clearInterval(updateInterval)
-      if (startupTimer !== null) {
-        window.clearTimeout(startupTimer)
-        startupTimer = null
-      }
+      if (startupTimer !== null) window.clearTimeout(startupTimer)
       if (reloadTimerRef.current !== null) {
         window.clearTimeout(reloadTimerRef.current)
         reloadTimerRef.current = null
@@ -346,26 +406,66 @@ function ServiceWorkerManager() {
     }
   }, [])
 
-  const refresh = () => {
-    const waitingWorker = registrationRef.current?.waiting
-
-    if (!waitingWorker) {
-      window.location.reload()
-      return
+  const forceReloadWithFreshAssets = async () => {
+    try {
+      if ('caches' in window) {
+        const keys = await window.caches.keys()
+        await Promise.all(
+          keys
+            .filter(key => key.startsWith('xvr-'))
+            .map(key => window.caches.delete(key))
+        )
+      }
+    } catch (error) {
+      console.warn('[XVR] Could not clear static asset caches:', error)
     }
 
+    const target = new URL(window.location.href)
+    target.searchParams.set(
+      '__xvr_refresh',
+      serverVersion || String(Date.now())
+    )
+    window.location.replace(target.toString())
+  }
+
+  const refresh = async () => {
+    if (applying) return
     setApplying(true)
 
-    if (reloadTimerRef.current !== null) {
-      window.clearTimeout(reloadTimerRef.current)
+    try {
+      const currentRegistration = registrationRef.current
+
+      if (currentRegistration) {
+        try {
+          await currentRegistration.update()
+        } catch (error) {
+          console.warn('[XVR] Could not check waiting worker before refresh:', error)
+        }
+
+        const waitingWorker = currentRegistration.waiting
+
+        if (waitingWorker) {
+          waitingWorker.postMessage({ type: 'XVR_SKIP_WAITING' })
+
+          if (reloadTimerRef.current !== null) {
+            window.clearTimeout(reloadTimerRef.current)
+          }
+
+          reloadTimerRef.current = window.setTimeout(() => {
+            if (!hasReloadedRef.current) {
+              void forceReloadWithFreshAssets()
+            }
+          }, 6000)
+
+          return
+        }
+      }
+
+      await forceReloadWithFreshAssets()
+    } catch (error) {
+      console.error('[XVR] Update application failed:', error)
+      window.location.reload()
     }
-
-    // The current sw.js listens for this exact message name.
-    waitingWorker.postMessage({ type: 'XVR_SKIP_WAITING' })
-
-    reloadTimerRef.current = window.setTimeout(() => {
-      if (!hasReloadedRef.current) window.location.reload()
-    }, 8000)
   }
 
   if (!updateReady) return null
@@ -378,7 +478,11 @@ function ServiceWorkerManager() {
     >
       <div>
         <strong>نسخه جدید XVR آماده است!</strong>
-        <span>برای دریافت آخرین تغییرات، برنامه را تازه‌سازی کن.</span>
+        <span>
+          {serverVersion && serverVersion !== APP_VERSION
+            ? 'نسخه سرور: ' + serverVersion + ' · برای دریافت تغییرات تازه، به‌روزرسانی کن.'
+            : 'برای دریافت آخرین تغییرات، برنامه را تازه‌سازی کن.'}
+        </span>
       </div>
 
       <button onClick={refresh} disabled={applying} type="button">
