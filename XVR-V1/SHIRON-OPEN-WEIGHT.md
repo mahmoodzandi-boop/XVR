@@ -58,3 +58,5 @@ The assistant is read-only in this release. It can explain and analyze the club 
 - Shiron can draft an announcement using the live data and coach-only memory. It creates a five-minute, single-use preview. A coach/admin/owner must explicitly confirm before the announcement is inserted into the existing XVR announcements collection.
 - Announcement creation uses the same `canEditData(user, "announcements")` permission check, updates the central data revision, writes an audit event, and triggers the existing WebSocket data sync.
 - Other record-writing or deletion operations are not active yet; the model cannot bypass XVR's existing permissions or claim that an unsupported action succeeded.
+
+The club owner can clear the shared coach and team memory buckets. Each user can clear only their own private memory. Clearing chat history does not automatically erase saved memory.
