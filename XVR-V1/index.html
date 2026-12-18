@@ -618,10 +618,26 @@
       );
 
       window.setTimeout(() => {
-        if (!completed) {
-          loader.classList.add('xvr-loader-slow');
+        if (completed) return;
+
+        loader.classList.add('xvr-loader-slow');
+
+        const caption = loader.querySelector('.xvr-loader-caption');
+        if (caption) {
+          caption.textContent = 'بارگذاری بیش از حد طول کشیده است. اتصال را بررسی کن یا دوباره تلاش کن.';
         }
-      }, 12000);
+
+        const content = loader.querySelector('.xvr-loader-content');
+        if (content && !loader.querySelector('[data-xvr-retry]')) {
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.dataset.xvrRetry = 'true';
+          retry.textContent = 'تلاش دوباره';
+          retry.style.cssText = 'margin-top:18px;padding:11px 22px;border:1px solid rgba(255,228,163,.55);border-radius:12px;background:rgba(215,173,88,.14);color:#ffe4a3;font:inherit;font-weight:800;cursor:pointer;';
+          retry.addEventListener('click', () => window.location.reload());
+          content.appendChild(retry);
+        }
+      }, 10000);
 
       window.__XVR_HIDE_INITIAL_LOADER__ = hideLoader;
     })();

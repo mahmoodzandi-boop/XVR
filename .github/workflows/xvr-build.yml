@@ -1,0 +1,45 @@
+name: XVR build validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "XVR-V1/**"
+      - ".github/workflows/xvr-build.yml"
+  push:
+    branches:
+      - xvr-performance-design-upgrade
+    paths:
+      - "XVR-V1/**"
+      - ".github/workflows/xvr-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: TypeScript and Vite production build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+          cache: npm
+          cache-dependency-path: XVR-V1/package-lock.json
+
+      - name: Install dependencies
+        working-directory: XVR-V1
+        run: npm ci
+
+      - name: Run static analysis
+        working-directory: XVR-V1
+        run: npm run lint
+
+      - name: Build production assets
+        working-directory: XVR-V1
+        run: npm run build

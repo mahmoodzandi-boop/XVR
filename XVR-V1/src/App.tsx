@@ -1,6 +1,9 @@
 
 import {
+  lazy,
+  Suspense,
   useCallback,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -19,14 +22,15 @@ import {
 } from './services/storage'
 import { can, roleLabel } from './services/auth'
 import Login from './pages/Login'
-import ModulePage from './pages/ModulePage'
-import CoachPanel from './components/CoachPanel'
 import StatCard from './components/StatCard'
 import Icon from './components/Icons'
 
+const ModulePage = lazy(() => import('./pages/ModulePage'))
+const CoachPanel = lazy(() => import('./components/CoachPanel'))
+
 const APP_VERSION = '3.2.0'
 const API = '/api'
-const POLL_INTERVAL = 30000
+const POLL_INTERVAL = 60000
 const API_TIMEOUT_MS = 15000
 const MAX_ACTIVITY_ITEMS = 80
 
@@ -354,6 +358,13 @@ export default function App() {
 
     if (!isValidAppData(result.data)) {
       throw new Error('ساختار اطلاعات دریافتی از سرور معتبر نیست.')
+    }
+
+    // The WebSocket carries the revision. Do not replace the React tree
+    // with an identical full snapshot on every fallback poll.
+    if (revision <= revisionRef.current) {
+      setLastSync(new Date())
+      return false
     }
 
     return applyRemoteData(result.data, revision)
@@ -937,9 +948,10 @@ export default function App() {
     [allowed]
   )
 
+  const deferredSearch = useDeferredValue(search)
   const searchResults = useMemo(
-    () => buildSearchResults(data, search, allowedModules),
-    [data, search, allowedModules]
+    () => buildSearchResults(data, deferredSearch, allowedModules),
+    [data, deferredSearch, allowedModules]
   )
 
   const connectionLabel =
@@ -1431,7 +1443,16 @@ export default function App() {
             if (notificationsOpen) setNotificationsOpen(false)
           }}
         >
-          {page}
+          <Suspense
+            fallback={
+              <div className="xvr-module-loading" role="status" aria-live="polite">
+                <span className="xvr-module-loading-mark">XVR</span>
+                <span>در حال آماده‌سازی این بخش...</span>
+              </div>
+            }
+          >
+            {page}
+          </Suspense>
         </div>
 
         <footer className="app-footer">

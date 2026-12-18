@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import Icon from './Icons'
 
 type Trend = 'up' | 'down' | 'neutral'
@@ -16,7 +16,7 @@ interface StatCardProps {
   className?: string
 }
 
-export default function StatCard({
+function StatCard({
   label,
   value,
   sub,
@@ -53,6 +53,7 @@ export default function StatCard({
     }
 
     let frame = 0
+    let lastPaint = 0
     const duration = 850
     const startedAt = performance.now()
     const decimalPlaces = Math.min(
@@ -65,11 +66,14 @@ export default function StatCard({
       const easedProgress = 1 - Math.pow(1 - progress, 3)
       const nextValue = value * easedProgress
 
-      setDisplayValue(
-        progress === 1
-          ? value
-          : Number(nextValue.toFixed(decimalPlaces))
-      )
+      if (now - lastPaint >= 50 || progress === 1) {
+        lastPaint = now
+        setDisplayValue(
+          progress === 1
+            ? value
+            : Number(nextValue.toFixed(decimalPlaces))
+        )
+      }
 
       if (progress < 1) {
         frame = window.requestAnimationFrame(animate)
@@ -128,3 +132,5 @@ export default function StatCard({
     </article>
   )
 }
+
+export default memo(StatCard)

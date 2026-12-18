@@ -2696,297 +2696,6 @@ select:-webkit-autofill {
 
 /* End of XVR Next-Generation stylesheet layer. */
 
-/* ---------- XVR MESSENGER RECOVERY + ADVANCED TOOLS ---------- */
-.xvr-messenger-glow {
-  box-shadow: 0 20px 55px rgba(0,0,0,.24), 0 0 26px rgba(217,180,93,.08);
-}
-
-.xvr-messenger-tools,
-.xvr-poll-builder {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid rgba(217,180,93,.12);
-  background: rgba(12,15,14,.96);
-}
-
-.xvr-messenger-tools button,
-.xvr-poll-builder button,
-.xvr-message-actions button,
-.xvr-reactions button {
-  border: 1px solid rgba(217,180,93,.18);
-  border-radius: 9px;
-  padding: 7px 10px;
-  color: #e8d5a7;
-  background: rgba(217,180,93,.07);
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-}
-
-.xvr-messenger-tools button:hover,
-.xvr-poll-builder button:hover,
-.xvr-message-actions button:hover,
-.xvr-reactions button:hover {
-  border-color: rgba(217,180,93,.48);
-  background: rgba(217,180,93,.13);
-}
-
-.xvr-poll-builder {
-  align-items: stretch;
-}
-
-.xvr-poll-builder-fields {
-  display: grid;
-  width: 100%;
-  gap: 9px;
-}
-
-.xvr-poll-builder-fields > b,
-.xvr-poll-card > b,
-.xvr-shared-widget > b {
-  color: #e6c77f;
-  font-size: 13px;
-}
-
-.xvr-poll-builder input {
-  min-width: 0;
-  width: 100%;
-  border: 1px solid rgba(217,180,93,.2);
-  border-radius: 9px;
-  padding: 9px 11px;
-  color: #f1eadb;
-  background: rgba(255,255,255,.045);
-  font: inherit;
-}
-
-.xvr-poll-option-input,
-.xvr-poll-builder-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.xvr-poll-option-input input { flex: 1; }
-
-.xvr-poll-card,
-.xvr-shared-widget {
-  display: grid;
-  gap: 9px;
-  margin-top: 7px;
-  padding: 12px;
-  border: 1px solid rgba(217,180,93,.2);
-  border-radius: 12px;
-  background: linear-gradient(145deg,rgba(217,180,93,.08),rgba(255,255,255,.025));
-}
-
-.xvr-poll-card p { margin: 0; white-space: pre-wrap; }
-
-.xvr-poll-options {
-  display: grid;
-  gap: 7px;
-}
-
-.xvr-poll-options button {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 5px 10px;
-  overflow: hidden;
-  min-width: 0;
-  padding: 9px 10px;
-  border: 1px solid rgba(217,180,93,.2);
-  border-radius: 9px;
-  color: #f2ead9;
-  background: rgba(0,0,0,.18);
-  text-align: right;
-  cursor: pointer;
-}
-
-.xvr-poll-options button.selected {
-  border-color: rgba(217,180,93,.72);
-  background: rgba(217,180,93,.12);
-}
-
-.xvr-poll-options button > span { position: relative; z-index: 1; }
-.xvr-poll-options button > span:nth-child(2) { color: #cbb57e; font-size: 11px; }
-
-.xvr-poll-options button > i {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  z-index: 0;
-  background: rgba(217,180,93,.12);
-  pointer-events: none;
-  transition: width .25s ease;
-}
-
-.xvr-poll-card > small,
-.xvr-shared-widget > span {
-  color: #aaa395;
-  font-size: 11px;
-}
-
-.xvr-shared-widget > strong {
-  color: #f0dfba;
-  font-size: 14px;
-}
-
-.xvr-compose select {
-  max-width: 112px;
-  min-width: 0;
-  border: 1px solid rgba(217,180,93,.2);
-  border-radius: 8px;
-  padding: 7px;
-  color: #e8d5a7;
-  background: #171916;
-  font: inherit;
-  font-size: 11px;
-}
-
-.xvr-message-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
-}
-
-.xvr-message-actions button,
-.xvr-reactions button {
-  padding: 4px 7px;
-  font-size: 11px;
-}
-
-.xvr-reaction-picker {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-
-.xvr-reaction-picker button {
-  padding: 3px 4px;
-  border: 0;
-  background: transparent;
-}
-
-.xvr-reactions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 7px;
-}
-
-.xvr-reactions button.selected { border-color: rgba(217,180,93,.7); }
-.shiron-message { border-color: rgba(217,180,93,.38); }
-
-@media (max-width: 560px) {
-  .messenger-top { gap: 7px; padding: 11px; }
-  .xvr-compose select { max-width: 84px; }
-  .message-bubble { max-width: 94%; }
-  .xvr-messenger-tools button { flex: 1 1 42%; }
-}
-
-.xvr-compose-context {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
-  border-top: 1px solid rgba(217,180,93,.13);
-  background: rgba(217,180,93,.045);
-}
-
-.xvr-compose-context > div {
-  display: grid;
-  min-width: 0;
-  gap: 3px;
-}
-
-.xvr-compose-context b { color: #e6c77f; font-size: 12px; }
-.xvr-compose-context small { color: #aaa395; font-size: 11px; overflow-wrap: anywhere; }
-.xvr-compose-context > button {
-  flex: 0 0 auto;
-  border: 0;
-  color: #d9c9a3;
-  background: transparent;
-  cursor: pointer;
-}
-
-.xvr-search {
-  display: flex;
-  gap: 8px;
-  padding: 9px 14px;
-  border-bottom: 1px solid rgba(217,180,93,.12);
-  background: rgba(0,0,0,.16);
-}
-
-.xvr-search input {
-  flex: 1;
-  min-width: 0;
-  border: 1px solid rgba(217,180,93,.2);
-  border-radius: 9px;
-  padding: 8px 10px;
-  color: #f2eee4;
-  background: rgba(255,255,255,.04);
-  font: inherit;
-}
-
-.xvr-search button {
-  border: 1px solid rgba(217,180,93,.18);
-  border-radius: 8px;
-  padding: 6px 10px;
-  color: #e8d5a7;
-  background: rgba(217,180,93,.07);
-  cursor: pointer;
-}
-
-.xvr-compose-emojis {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 12px;
-  border-top: 1px solid rgba(217,180,93,.12);
-  background: rgba(12,15,14,.96);
-}
-
-.xvr-compose-emojis:not(.xvr-messenger-tools) button {
-  border: 0;
-  border-radius: 8px;
-  padding: 5px 7px;
-  background: rgba(255,255,255,.045);
-  cursor: pointer;
-}
-
-.xvr-unread {
-  align-self: center;
-  margin: 8px;
-  border: 1px solid rgba(217,180,93,.4);
-  border-radius: 999px;
-  padding: 7px 14px;
-  color: #f3dfae;
-  background: #272216;
-  cursor: pointer;
-}
-
-.xvr-reply-preview {
-  display: grid;
-  gap: 3px;
-  margin: 6px 0;
-  padding: 7px 9px;
-  border-inline-start: 2px solid #caa65a;
-  border-radius: 6px;
-  background: rgba(0,0,0,.16);
-}
-
-.xvr-reply-preview b { color: #e6c77f; font-size: 11px; }
-.xvr-reply-preview span { color: #b8b2a6; font-size: 11px; }
-
-.xvr-poll-builder-actions { display: flex; flex-wrap: wrap; gap: 7px; }
-.xvr-compose textarea { resize: vertical; }
-
 /* ========================================================================
    XVR LAYOUT FOUNDATION — RESTORE APP STRUCTURE
    Restores the missing application frame and dashboard layout while
@@ -3509,4 +3218,472 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar, .xvr-quick-links button { transition: none !important; }
+}
+
+
+/* Lazy-module loading placeholders */
+.xvr-module-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 180px;
+  padding: 24px;
+  border: 1px solid rgba(217,180,93,.14);
+  border-radius: 16px;
+  color: #b9ad91;
+  background: rgba(18,20,19,.78);
+  font-size: 12px;
+}
+
+.xvr-module-loading-mark {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgba(217,180,93,.35);
+  border-radius: 11px;
+  color: #f4dda0;
+  background: rgba(217,180,93,.08);
+  font-size: 11px;
+  font-weight: 950;
+}
+
+/* XVR runtime, startup, error and connectivity styles (migrated from JS). */
+:root {
+  --xvr-gold: #d9ad52;
+  --xvr-gold-light: #ffe3a0;
+  --xvr-black: #08090c;
+  --xvr-panel: #111318;
+  --xvr-muted: #92949c;
+  color-scheme: dark;
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--xvr-gold-light);
+  outline-offset: 3px;
+}
+
+.xvr-startup,
+.xvr-error-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  direction: rtl;
+  color: #fff;
+  background:
+    radial-gradient(
+      ellipse at 50% 40%,
+      rgba(217, 173, 82, .12),
+      transparent 42%
+    ),
+    linear-gradient(145deg, #090a0d, #111318 55%, #07080a);
+  font-family: inherit;
+}
+
+.xvr-startup::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: .12;
+  background-image:
+    linear-gradient(
+      rgba(255,255,255,.04) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      rgba(255,255,255,.04) 1px,
+      transparent 1px
+    );
+  background-size: 45px 45px;
+  mask-image: radial-gradient(ellipse, black, transparent 75%);
+}
+
+.xvr-startup-glow {
+  position: absolute;
+  width: min(80vw, 600px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(217,173,82,.08);
+  filter: blur(100px);
+  animation: xvr-glow 4s ease-in-out infinite alternate;
+}
+
+.xvr-startup-content {
+  position: relative;
+  z-index: 2;
+  width: min(90%, 420px);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  animation: xvr-appear .8s ease both;
+}
+
+.xvr-logo-frame {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(217,173,82,.45);
+  border-radius: 38px;
+  background: linear-gradient(
+    145deg,
+    rgba(255,255,255,.08),
+    rgba(255,255,255,.015)
+  );
+  box-shadow:
+    0 0 50px rgba(217,173,82,.12),
+    inset 0 0 30px rgba(217,173,82,.06);
+  transform: rotate(-4deg);
+  animation: xvr-float 4s ease-in-out infinite;
+}
+
+.xvr-logo {
+  color: var(--xvr-gold-light);
+  font-size: 54px;
+  font-weight: 1000;
+  letter-spacing: -5px;
+  text-shadow: 0 0 25px rgba(217,173,82,.3);
+}
+
+.xvr-logo-crown {
+  position: absolute;
+  top: 8px;
+  font-size: 25px;
+  color: var(--xvr-gold);
+}
+
+.xvr-logo-line {
+  position: absolute;
+  bottom: 17px;
+  width: 55px;
+  height: 2px;
+  background: var(--xvr-gold);
+  box-shadow: 0 0 12px var(--xvr-gold);
+}
+
+.xvr-startup-content h1 {
+  margin: 35px 0 4px;
+  color: var(--xvr-gold-light);
+  font-size: 34px;
+  font-weight: 950;
+  letter-spacing: 5px;
+}
+
+.xvr-startup-content p {
+  margin: 0;
+  color: #aaa;
+  font-size: 11px;
+  letter-spacing: 4px;
+}
+
+.xvr-loading-track {
+  width: min(230px, 70%);
+  height: 3px;
+  margin-top: 40px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: rgba(255,255,255,.1);
+}
+
+.xvr-loading-progress {
+  width: 45%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    #9c722a,
+    #ffe3a0,
+    #9c722a
+  );
+  box-shadow: 0 0 15px var(--xvr-gold);
+  animation: xvr-progress 1.4s ease-in-out infinite;
+}
+
+.xvr-loading-text {
+  margin-top: 15px;
+  color: #aaa;
+  font-size: 12px;
+}
+
+.xvr-startup-version {
+  margin-top: 55px;
+  color: #686a72;
+  font-size: 9px;
+  letter-spacing: 3px;
+}
+
+.xvr-startup-footer {
+  position: absolute;
+  bottom: 28px;
+  color: rgba(217,173,82,.5);
+  font-size: 9px;
+  letter-spacing: 4px;
+}
+
+.xvr-error-card {
+  width: min(90%, 430px);
+  padding: 38px 28px;
+  border: 1px solid rgba(217,173,82,.2);
+  border-radius: 25px;
+  background: rgba(18,19,24,.94);
+  box-shadow: 0 25px 100px rgba(0,0,0,.5);
+  text-align: center;
+}
+
+.xvr-error-symbol {
+  width: 65px;
+  height: 65px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 20px;
+  border: 1px solid rgba(255,100,100,.4);
+  border-radius: 50%;
+  color: #ff7777;
+  font-size: 30px;
+}
+
+.xvr-error-brand {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.xvr-error-brand span {
+  color: var(--xvr-gold-light);
+  font-size: 32px;
+  font-weight: 1000;
+}
+
+.xvr-error-brand small {
+  color: #888;
+  font-size: 9px;
+  letter-spacing: 3px;
+}
+
+.xvr-error-code {
+  display: inline-block;
+  margin: 4px 0 12px;
+  padding: 5px 10px;
+  border: 1px solid rgba(217,173,82,.2);
+  border-radius: 8px;
+  color: var(--xvr-gold-light);
+  background: rgba(217,173,82,.06);
+  font: 11px ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.xvr-error-card h1 {
+  margin: 28px 0 12px;
+  font-size: 19px;
+}
+
+.xvr-error-card p {
+  color: #aaa;
+  line-height: 2;
+  font-size: 13px;
+}
+
+.xvr-primary-button,
+.xvr-secondary-button {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 12px;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.xvr-primary-button:disabled,
+.xvr-secondary-button:disabled,
+.xvr-update-banner button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+.xvr-primary-button {
+  border: 0;
+  color: #17120a;
+  background: linear-gradient(120deg, #b88a3d, #ffe2a0);
+}
+
+.xvr-primary-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(217,173,82,.2);
+}
+
+.xvr-secondary-button {
+  border: 1px solid #393a40;
+  color: #ddd;
+  background: transparent;
+}
+
+.xvr-error-version {
+  display: block;
+  margin-top: 25px;
+  color: #777;
+  font-size: 10px;
+}
+
+.xvr-network-banner,
+.xvr-update-banner {
+  position: fixed;
+  z-index: 99990;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 17px;
+  border: 1px solid rgba(217,173,82,.25);
+  border-radius: 15px;
+  color: #fff;
+  background: rgba(17,19,24,.96);
+  box-shadow: 0 10px 40px rgba(0,0,0,.35);
+  backdrop-filter: blur(18px);
+  animation: xvr-appear .3s ease both;
+}
+
+.xvr-network-banner {
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.xvr-network-banner span:last-child {
+  color: #aaa;
+}
+
+.xvr-network-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #ff6868;
+  box-shadow: 0 0 12px #ff6868;
+}
+
+.xvr-update-banner {
+  justify-content: space-between;
+}
+
+.xvr-update-banner div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.xvr-update-banner strong {
+  color: var(--xvr-gold-light);
+  font-size: 13px;
+}
+
+.xvr-update-banner span {
+  color: #aaa;
+  font-size: 11px;
+}
+
+.xvr-update-banner button {
+  flex: 0 0 auto;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 9px;
+  color: #17120a;
+  background: var(--xvr-gold-light);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+@keyframes xvr-appear {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes xvr-float {
+  0%, 100% {
+    transform: translateY(0) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(0);
+  }
+}
+
+@keyframes xvr-glow {
+  from {
+    opacity: .5;
+    transform: scale(.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes xvr-progress {
+  from {
+    transform: translateX(120%);
+  }
+  to {
+    transform: translateX(-230%);
+  }
+}
+
+@media (max-width: 600px) {
+  .xvr-logo-frame {
+    width: 125px;
+    height: 125px;
+    border-radius: 32px;
+  }
+
+  .xvr-logo {
+    font-size: 45px;
+  }
+
+  .xvr-startup-content h1 {
+    font-size: 29px;
+  }
+
+  .xvr-network-banner,
+  .xvr-update-banner {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    border-radius: 12px;
+  }
+
+  .xvr-update-banner {
+    gap: 8px;
+    padding: 11px;
+  }
+
+  .xvr-update-banner button {
+    padding: 9px 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xvr-startup *,
+  .xvr-error-screen *,
+  .xvr-network-banner,
+  .xvr-update-banner {
+    animation: none !important;
+    transition: none !important;
+  }
 }

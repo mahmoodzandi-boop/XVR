@@ -62,17 +62,7 @@ export default defineConfig({
 
     rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (
-            id.includes('/node_modules/react/') ||
-            id.includes('/node_modules/react-dom/') ||
-            id.includes('/node_modules/scheduler/')
-          ) {
-            return 'react-vendor';
-          }
-        },
-
-        entryFileNames: 'assets/js/[name]-[hash].js',
+  entryFileNames: 'assets/js/[name]-[hash].js',
         chunkFileNames: 'assets/js/[name]-[hash].js',
 
         assetFileNames(assetInfo) {

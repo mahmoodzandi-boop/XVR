@@ -1,4 +1,5 @@
 
+import { memo } from 'react';
 import type { AppData, User } from '../types';
 
 type Props = {
@@ -16,7 +17,7 @@ type CoachAction = {
   accent?: string;
 };
 
-export default function CoachPanel({ data, user, setActive }: Props) {
+function CoachPanel({ data, user, setActive }: Props) {
   const juniors = data.players.filter(p => p.ageGroup === 'نوجوانان');
   const kids = data.players.filter(p => p.ageGroup === 'خردسالان');
 
@@ -394,3 +395,5 @@ export default function CoachPanel({ data, user, setActive }: Props) {
     </section>
   );
 }
+
+export default memo(CoachPanel)

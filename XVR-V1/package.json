@@ -13,7 +13,7 @@
     "dev:cloudflare": "wrangler dev",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty",
-    "lint": "oxlint",
+    "lint": "oxlint src",
     "lint:fix": "oxlint --fix",
     "check": "npm run typecheck && npm run lint",
     "check:ci": "npm run check && npm run build",
