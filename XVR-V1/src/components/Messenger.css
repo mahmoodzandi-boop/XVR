@@ -705,3 +705,234 @@
     flex-basis: 100%;
   }
 }
+
+
+/* =========================================================
+   SHIRON PRIVATE ASSISTANT + SAFE MARKDOWN RENDERER
+========================================================= */
+
+.messenger-shell .xvr-ai-switch {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid rgba(217,180,93,.36);
+  border-radius: 11px;
+  color: #ffe8ad;
+  background: linear-gradient(135deg, rgba(217,180,93,.18), rgba(217,180,93,.07));
+  font: inherit;
+  font-size: 11px;
+  font-weight: 850;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+
+.messenger-shell .xvr-ai-switch:hover {
+  border-color: rgba(217,180,93,.62);
+  background: rgba(217,180,93,.22);
+  transform: translateY(-1px);
+}
+
+.messenger-shell .shiron-private-note {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border-bottom: 1px solid rgba(217,180,93,.12);
+  color: #c6b68e;
+  background: rgba(217,180,93,.045);
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.messenger-shell .shiron-private-note > span:first-child {
+  flex: 0 0 auto;
+  font-size: 13px;
+}
+
+.messenger-shell .message-bubble.shiron-message {
+  width: min(94%, 900px);
+  max-width: min(94%, 900px);
+  min-width: min(260px, 100%);
+}
+
+.messenger-shell .shiron-rich-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: #eee9df;
+  direction: rtl;
+  text-align: right;
+  font-size: 12px;
+  line-height: 1.95;
+  overflow-wrap: anywhere;
+}
+
+.messenger-shell .shiron-rich-content > p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.messenger-shell .shiron-rich-content h3,
+.messenger-shell .shiron-rich-content h4,
+.messenger-shell .shiron-rich-content h5 {
+  margin: 5px 0 0;
+  color: #f1d89e;
+  font-weight: 900;
+  line-height: 1.7;
+}
+
+.messenger-shell .shiron-rich-content h3 { font-size: 15px; }
+.messenger-shell .shiron-rich-content h4 { font-size: 13px; }
+.messenger-shell .shiron-rich-content h5 { font-size: 12px; }
+
+.messenger-shell .shiron-rich-content ul,
+.messenger-shell .shiron-rich-content ol {
+  margin: 0;
+  padding: 0 21px 0 0;
+}
+
+.messenger-shell .shiron-rich-content li {
+  margin: 2px 0;
+  padding-right: 2px;
+}
+
+.messenger-shell .shiron-rich-content li::marker {
+  color: #d9b45d;
+}
+
+.messenger-shell .shiron-rich-content blockquote {
+  margin: 2px 0;
+  padding: 7px 11px;
+  border-right: 3px solid rgba(217,180,93,.58);
+  border-radius: 7px;
+  color: #d8c99f;
+  background: rgba(217,180,93,.07);
+}
+
+.messenger-shell .shiron-inline-code {
+  padding: 1px 5px;
+  border: 1px solid rgba(217,180,93,.18);
+  border-radius: 5px;
+  color: #f0d99f;
+  background: rgba(0,0,0,.24);
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: Consolas, monospace;
+  font-size: .92em;
+}
+
+.messenger-shell .shiron-code-block {
+  max-width: 100%;
+  margin: 0;
+  padding: 11px 13px;
+  overflow-x: auto;
+  border: 1px solid rgba(217,180,93,.18);
+  border-radius: 10px;
+  color: #e8dfca;
+  background: rgba(0,0,0,.32);
+  direction: ltr;
+  text-align: left;
+  white-space: pre;
+  unicode-bidi: isolate;
+}
+
+.messenger-shell .shiron-code-block code {
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.messenger-shell .shiron-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid rgba(217,180,93,.22);
+  border-radius: 10px;
+  background: rgba(0,0,0,.12);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217,180,93,.36) transparent;
+}
+
+.messenger-shell .shiron-answer-table {
+  width: 100%;
+  min-width: 420px;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: #eee9df;
+  font-size: 11px;
+  line-height: 1.7;
+  text-align: right;
+}
+
+.messenger-shell .shiron-answer-table th {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(217,180,93,.28);
+  color: #ffe2a0;
+  background: rgba(217,180,93,.12);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.messenger-shell .shiron-answer-table td {
+  min-width: 70px;
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(255,255,255,.055);
+  vertical-align: top;
+}
+
+.messenger-shell .shiron-answer-table tbody tr:nth-child(even) td {
+  background: rgba(255,255,255,.025);
+}
+
+.messenger-shell .shiron-answer-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.messenger-shell .shiron-private-actions {
+  justify-content: flex-start;
+}
+
+.messenger-shell .shiron-private-actions button {
+  border-color: rgba(217,180,93,.22);
+  color: #d7c18e;
+}
+
+.messenger-shell .shiron-compose {
+  border-top-color: rgba(217,180,93,.3);
+  background: linear-gradient(90deg, rgba(217,180,93,.055), rgba(0,0,0,.08));
+}
+
+.messenger-shell .shiron-compose textarea {
+  min-height: 42px;
+}
+
+@media (max-width: 640px) {
+  .messenger-shell .messenger-top {
+    gap: 7px;
+    padding: 10px;
+  }
+
+  .messenger-shell .xvr-ai-switch {
+    padding: 0 8px;
+    font-size: 10px;
+  }
+
+  .messenger-shell .message-bubble.shiron-message {
+    width: 98%;
+    max-width: 98%;
+    min-width: 0;
+  }
+
+  .messenger-shell .shiron-answer-table {
+    min-width: 360px;
+  }
+
+  .messenger-shell .shiron-rich-content {
+    font-size: 11px;
+  }
+}
