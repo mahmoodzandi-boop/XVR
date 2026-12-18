@@ -359,6 +359,13 @@ export default function App() {
       throw new Error('ساختار اطلاعات دریافتی از سرور معتبر نیست.')
     }
 
+    // The WebSocket carries the revision. Do not replace the React tree
+    // with an identical full snapshot on every fallback poll.
+    if (revision <= revisionRef.current) {
+      setLastSync(new Date())
+      return false
+    }
+
     return applyRemoteData(result.data, revision)
   }, [applyRemoteData])
 
