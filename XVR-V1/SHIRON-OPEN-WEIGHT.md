@@ -24,3 +24,16 @@ Per-user conversation history remains stored separately in the Durable Object an
 ## Operational notes
 
 Workers AI usage is metered. The Cloudflare account's free daily Neurons allocation and any applicable paid usage limits still apply. Review usage in the Cloudflare dashboard before inviting the whole team to use Shiron at high volume.
+
+
+## Club assistant experience (engine 1.1.0)
+
+The Persian Shiron knowledge base is stored in `src/worker/shiron-knowledge-fa.ts`. It covers futsal fundamentals, player roles, the 2-2 / 1-2-1 / 4-0 systems, diamond defense, pressing, transitions, set pieces, safe youth training design, match analysis, player development and the XVR club workflow.
+
+The engine adds deterministic match-result and attendance summaries before generation. It does not infer results from missing scores.
+
+The Messenger has a dedicated private Shiron mode. Messages beginning with `@شیرون` open the private assistant flow instead of publishing the question in the public team chat. Per-user history is loaded from and saved to the authenticated Shiron history endpoint.
+
+Shiron answers are rendered with a safe Markdown subset: headings, paragraphs, ordered and unordered lists, block quotes, inline emphasis, code and horizontally scrollable tables. Raw HTML is not rendered.
+
+The assistant is read-only in this release. It can explain and analyze the club data passed to it, but it does not create, edit or delete team records.
