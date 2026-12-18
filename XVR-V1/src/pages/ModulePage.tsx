@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, HTMLInputTypeAttribute, ReactNode } from 'react'
 import type {
   AppData,
@@ -15,8 +15,8 @@ import type {
 import Modal from '../components/Modal'
 import { Field, SelectField, TextField } from '../components/Field'
 import Icon from '../components/Icons'
-import TacticsStudio from '../components/TacticsStudio'
-import Messenger from '../components/Messenger'
+const TacticsStudio = lazy(() => import('../components/TacticsStudio'))
+const Messenger = lazy(() => import('../components/Messenger'))
 
 type DataKey = Exclude<keyof AppData, 'club'>
 type EditableModule = 'players' | 'training' | 'matches' | 'payments' | 'announcements' | 'videos' | 'equipment'
@@ -749,6 +749,7 @@ export default function ModulePage({
 
     case 'tactics':
       content = (
+        <Suspense fallback={<div className="xvr-module-loading" role="status">در حال بارگذاری مرکز تاکتیک...</div>}>
         <TacticsStudio
           players={data.players}
           tactics={data.tactics}
@@ -763,11 +764,16 @@ export default function ModulePage({
           onActivity={addActivity}
           readOnly={!canEditTactics}
         />
+        </Suspense>
       )
       break
 
     case 'messenger':
-      content = <Messenger user={user} data={data} />
+      content = (
+        <Suspense fallback={<div className="xvr-module-loading" role="status">در حال آماده‌سازی پیام‌رسان...</div>}>
+          <Messenger user={user} data={data} />
+        </Suspense>
+      )
       break
 
     case 'statistics':
