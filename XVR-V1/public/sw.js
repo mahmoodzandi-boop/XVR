@@ -1,5 +1,5 @@
 
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CACHE_PREFIX = 'xvr-';
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${VERSION}`;
 const ASSET_CACHE = `${CACHE_PREFIX}assets-${VERSION}`;
