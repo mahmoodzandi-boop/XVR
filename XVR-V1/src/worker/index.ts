@@ -3801,7 +3801,29 @@ export default {
       assetPath === "/sw.js" ||
       assetPath === "/manifest.webmanifest";
 
-    if (!isAppShell || !assetResponse.ok) {
+    if (!assetResponse.ok) {
+      return assetResponse;
+    }
+
+    // Vite emits content-hashed bundles. Their URLs change whenever their
+    // contents change, so they can be cached aggressively by browsers and
+    // Cloudflare without risking stale application code after deployments.
+    const isFingerprintAsset =
+      /^\\/assets\\/(?:js|css)\\/.+-[A-Za-z0-9_-]{8,}\\.(?:js|css)$/.test(assetPath);
+
+    if (isFingerprintAsset) {
+      const headers = new Headers(assetResponse.headers);
+      headers.set("Cache-Control", "public, max-age=31536000, immutable");
+      headers.set("Cloudflare-CDN-Cache-Control", "public, max-age=31536000, immutable");
+
+      return new Response(assetResponse.body, {
+        status: assetResponse.status,
+        statusText: assetResponse.statusText,
+        headers
+      });
+    }
+
+    if (!isAppShell) {
       return assetResponse;
     }
 
