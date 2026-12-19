@@ -9,6 +9,7 @@ on:
       - ".github/workflows/xvr-build.yml"
   push:
     branches:
+      - main
       - xvr-performance-design-upgrade
     paths:
       - "XVR-V1/**"
