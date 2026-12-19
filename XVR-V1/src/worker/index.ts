@@ -3809,7 +3809,7 @@ export default {
     // contents change, so they can be cached aggressively by browsers and
     // Cloudflare without risking stale application code after deployments.
     const isFingerprintAsset =
-      /^\\/assets\\/(?:js|css)\\/.+-[A-Za-z0-9_-]{8,}\\.(?:js|css)$/.test(assetPath);
+      new RegExp("^/assets/(?:js|css)/.+-[A-Za-z0-9_-]{8,}\\.(?:js|css)$").test(assetPath);
 
     if (isFingerprintAsset) {
       const headers = new Headers(assetResponse.headers);
